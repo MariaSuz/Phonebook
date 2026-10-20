@@ -35,6 +35,14 @@
         :disabled="isDragMode"
         @click="toggleAll"
       />
+      <ButtonComponent
+        prepend-icon="mdi-file-download-outline"
+        title="Выгрузить в PDF"
+        buttonType="cancel"
+        :loading="isExporting"
+        :disabled="isDragMode || isExporting || !visibleDepartments.length"
+        @click="exportPdf"
+      />
     </div>
     <div
       v-if="isDragMode"
@@ -105,9 +113,15 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useDepartmentStore } from '@/store/departmentsStore';
 import DepartmentList from './DepartmentList.vue';
 import { useEmployeesStore } from '@/store/employeesStore';
-import type { Employee } from '@/logic/types/forms/EmployeeFormModel';
 import type { Department } from '@/logic/types/forms/DepartmentFormModel';
 import { useAuthStore } from '@/store/authStore';
+import { useAlertStore } from '@/store/alertStore';
+import {
+  matchesDepartment as matchesDepartmentName,
+  matchesEmployee,
+  normalizeSearch,
+} from '@/logic/utils/phonebookSearch';
+import { exportPhonebookPdf, type PhonebookSection } from '@/logic/export/phonebookPdf';
 import FormModal from '@/components/modals/FormModal.vue';
 import { FormTypes } from '@/logic/types/FormTypes';
 import DepartmentForm from '@/components/forms/DepartmentForm.vue';
@@ -118,33 +132,18 @@ const isDragMode = ref(false);
 const departmentStore = useDepartmentStore();
 const employeesStore = useEmployeesStore();
 const authStore = useAuthStore();
+const alertStore = useAlertStore();
 const collapsedDepartments = ref<Record<number, boolean>>({});
 const isShowModalAddDepartment = ref(false);
 
 const authenticationUser = computed(() => authStore.isAuthenticated);
 
-const searchTerm = computed(() => searchValue.value.trim().toLowerCase());
+const searchTerm = computed(() => normalizeSearch(searchValue.value));
 const hasSearch = computed(() => searchTerm.value.length > 0);
 
 //Поиск
-const matchesDepartment = (department: Department) => {
-  if (!hasSearch.value) return false;
-  return department.name.toLowerCase().includes(searchTerm.value);
-};
-
-const matchesEmployee = (employee: Employee, term: string) => {
-  const fields = [
-    employee.cabinet,
-    employee.fullName,
-    employee.position,
-    employee.email,
-    employee.cityPhone,
-    employee.mobilePhone,
-    employee.internalPhone,
-  ];
-
-  return fields.some(field => String(field ?? '').toLowerCase().includes(term));
-};
+const matchesDepartment = (department: Department) =>
+  matchesDepartmentName(department, searchTerm.value);
 
 const visibleDepartments = computed(() => {
   return departmentStore.orderedList.filter(department => {
@@ -209,6 +208,31 @@ const toggleDragMode = () => {
 const resetDepartmentsOrder = () => {
   departmentStore.resetDepartmentsOrder();
   isDragMode.value = false;
+};
+
+// Выгрузка справочника
+const isExporting = ref(false);
+
+const exportPdf = async () => {
+  const sections: PhonebookSection[] = orderedDepartments.value.map(department => {
+    const employees = employeesStore.filterEmployeesByDepartment(department.id);
+    return {
+      department,
+      employees: hasSearch.value && !matchesDepartment(department)
+        ? employees.filter(employee => matchesEmployee(employee, searchTerm.value))
+        : employees,
+    };
+  });
+
+  isExporting.value = true;
+  try {
+    await exportPhonebookPdf(sections, searchValue.value.trim());
+  } catch (error) {
+    console.error('Ошибка при выгрузке PDF:', error);
+    alertStore.error('Не удалось сформировать PDF');
+  } finally {
+    isExporting.value = false;
+  }
 };
 
 //отделы

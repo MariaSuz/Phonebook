@@ -1,0 +1,10 @@
+// цвета из _colors.scss в TypeScript
+@import 'colors';
+
+:export {
+  primary: $color-border;
+  primaryText: $color-primary-text;
+  secondaryText: $color-secondary-text;
+  muted: $color-muted;
+  line: $color-line;
+}
