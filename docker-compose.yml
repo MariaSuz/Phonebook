@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: phonebook
+      POSTGRES_PASSWORD: phonebook
+      POSTGRES_DB: phonebook
+    volumes:
+      # Данные хранятся вне контейнера и не пропадают при перезапуске
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Сервер стартует только после того, как база начнёт принимать подключения
+      test: ["CMD-SHELL", "pg_isready -U phonebook -d phonebook"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  server:
+    # API на NestJS (наружу не открыт, доступен только через nginx)
+    build: ./server-new
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      DATABASE_URL: postgresql://phonebook:phonebook@db:5432/phonebook
+      JWT_SECRET: ${JWT_SECRET:-demo-secret-change-me}
+      SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-admin}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-admin123}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  client:
+   # Клиент: nginx раздаёт собранный Vue и проксирует /api на server
+    build:
+      context: ./client
+      args:
+        VITE_COMPANY_NAME: ${VITE_COMPANY_NAME:-Demo Company}
+        VITE_COMPANY_SUBTITLE: ${VITE_COMPANY_SUBTITLE:-справочник}
+    ports:
+      - "8080:80"
+    depends_on:
+      - server
+
+volumes:
+  pgdata:

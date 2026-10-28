@@ -180,9 +180,9 @@ const deleteSubtitle = computed(() => {
 
 const filteredFiles = computed(() => {
   const term = searchValue.value.trim().toLowerCase();
-  return groupFilteredFiles.value.filter(file => {
-    return !term || file.fileName.toLowerCase().includes(term);
-  });
+  return groupFilteredFiles.value
+    .filter(file => !term || file.fileName.toLowerCase().includes(term))
+    .sort((a, b) => a.fileName.localeCompare(b.fileName, 'ru', { numeric: true, sensitivity: 'base' }));
 });
 
 const downloadFile = async (file: FileFormModel) => {
