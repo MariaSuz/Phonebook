@@ -24,8 +24,8 @@ export const useEmployeesStore = defineStore('employee', () => {
     return employees.value.filter((emp) => emp.departmentId === departmentId);
   }
 
-  async function getEmployees() {
-    listLoading.value = true;
+  async function getEmployees({ silent = false } = {}) {
+    if (!silent) listLoading.value = true;
     try {
       const response = await api.get('/employees');
       employees.value = response.data;

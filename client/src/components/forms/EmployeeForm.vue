@@ -222,6 +222,7 @@ const save = async () => {
   } else if (props.formType === FormTypes.ADD) {
     await store.addEmployees(employee.value);
   }
+  await store.getEmployees({ silent: true });
 };
 </script>
 

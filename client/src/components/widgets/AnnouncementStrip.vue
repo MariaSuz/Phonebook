@@ -60,17 +60,17 @@ const emit = defineEmits(['close']);
   }
 
   &--upcoming {
-    background: $color-bg-muted;
-    color: $color-primary-text;
+    background: $color-announcement-upcoming;
+    color: #fff;
   }
 
   &--active {
-    background: $color-border;
+    background: $color-announcement-active;
     color: #fff;
   }
 
   &__icon {
-    color: $color-border;
+    color: #fff;
     flex-shrink: 0;
   }
 

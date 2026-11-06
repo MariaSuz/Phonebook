@@ -96,7 +96,7 @@ const department = ref<DepartmentCreateModel>(
     ? { name: props.data.name, sortOrder: props.data.sortOrder }
     : createDepartment(),
 );
-const v = useVuelidate(departmentRules, department);
+const v = useVuelidate(departmentRules(props.data?.id), department);
 const emit = defineEmits(['cancel']);
 const disabled = computed(() => props.formType === FormTypes.SHOW);
 const isLoading = computed(() => store.loading);

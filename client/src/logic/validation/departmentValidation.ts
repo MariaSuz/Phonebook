@@ -5,23 +5,14 @@ import {
   minLength,
   between,
 } from '@vuelidate/validators';
-import { computed } from 'vue';
 
-const uniqueName = (value: string, siblings: any) => {
+const uniqueName = (currentId?: number) => (value: string) => {
   if (!value) return true;
   const store = useDepartmentStore();
-  const currentId = siblings?.id;
-  const departmentList = computed(() => store.list);
-  if (currentId) {
-    return !departmentList.value.some(
-      (dep) => dep.id !== currentId && dep.name === value,
-    );
-  } else {
-    return !departmentList.value.some((dep) => dep.name === value);
-  }
+  return !store.list.some((dep) => dep.id !== currentId && dep.name === value);
 };
 
-export const departmentRules = {
+export const departmentRules = (currentId?: number) => ({
   name: {
     required: helpers.withMessage(
       'Укажите наименование отдела',
@@ -33,7 +24,7 @@ export const departmentRules = {
     ),
     unique: helpers.withMessage(
       'Отдел с таким наименованием уже существует',
-      uniqueName,
+      uniqueName(currentId),
     ),
   },
   sortOrder: {
@@ -50,4 +41,4 @@ export const departmentRules = {
       (value: string) => !value || /^\d+$/.test(value),
     ),
   },
-};
+});

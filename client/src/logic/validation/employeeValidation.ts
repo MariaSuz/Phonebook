@@ -8,10 +8,6 @@ import {
 export const employeeRules = {
   fullName: {
     required: helpers.withMessage('Имя обязателено для заполнения', required),
-    validFormat: helpers.withMessage(
-      'Имя может содержать только буквы и цифры',
-      (value: string) => !value || /^[a-zA-Zа-яА-ЯёЁ0-9\s-]+$/.test(value),
-    ),
     minLength: helpers.withMessage(
       'Имя должно содержать минимум 2 символа',
       minLength(2),
