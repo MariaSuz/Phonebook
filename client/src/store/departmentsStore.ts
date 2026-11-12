@@ -83,18 +83,39 @@ export const useDepartmentStore = defineStore('departments', () => {
   const list = computed(() => departments.value);
 
   const orderedList = computed(() => {
-    return [...departments.value].sort((a, b) => {
+    const sorted = [...departments.value].sort((a, b) => {
       const indexA = customOrder.value.indexOf(a.id);
       const indexB = customOrder.value.indexOf(b.id);
-      if (indexA === -1 && indexB === -1) return 0;
+      if (indexA === -1 && indexB === -1) {
+        return a.sortOrder - b.sortOrder || a.name.localeCompare(b.name);
+      }
       if (indexA === -1) return 1;
       if (indexB === -1) return -1;
       return indexA - indexB;
     });
+
+    // Каждый подотдел ставим сразу после его родителя
+    const parents = sorted.filter((d) => !d.parentId);
+    return parents.flatMap((parent) => [
+      parent,
+      ...sorted.filter((d) => d.parentId === parent.id),
+    ]);
   });
 
+  const parentList = computed(() =>
+    orderedList.value.filter((d) => !d.parentId),
+  );
+
+  const childrenList = (parentId: number) =>
+    orderedList.value.filter((d) => d.parentId === parentId);
+
+  const hasChildren = (id: number) =>
+    departments.value.some((d) => d.parentId === id);
+
   function updateDepartmentsOrder(newOrder: Department[]) {
-    customOrder.value = newOrder.map((department) => department.id);
+    const ids = newOrder.map((department) => department.id);
+    const rest = customOrder.value.filter((id) => !ids.includes(id));
+    customOrder.value = [...ids, ...rest];
     localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(customOrder.value));
   }
 
@@ -105,6 +126,9 @@ export const useDepartmentStore = defineStore('departments', () => {
 
   return {
     list,
+    parentList,
+    childrenList,
+    hasChildren,
     orderedList,
     getDepartments,
     createDepartment,

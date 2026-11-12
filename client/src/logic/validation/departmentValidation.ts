@@ -5,6 +5,7 @@ import {
   minLength,
   between,
 } from '@vuelidate/validators';
+import type { Ref } from 'vue';
 
 const uniqueName = (currentId?: number) => (value: string) => {
   if (!value) return true;
@@ -12,12 +13,9 @@ const uniqueName = (currentId?: number) => (value: string) => {
   return !store.list.some((dep) => dep.id !== currentId && dep.name === value);
 };
 
-export const departmentRules = (currentId?: number) => ({
+export const departmentRules = (currentId?: number, isChild?: Ref<boolean>) => ({
   name: {
-    required: helpers.withMessage(
-      'Укажите наименование отдела',
-      required,
-    ),
+    required: helpers.withMessage('Укажите наименование отдела', required),
     minLength: helpers.withMessage(
       'Наименование отдела должно содержать минимум 2 символа',
       minLength(2),
@@ -39,6 +37,12 @@ export const departmentRules = (currentId?: number) => ({
     numeric: helpers.withMessage(
       'Приоритет сортировки должен быть числом',
       (value: string) => !value || /^\d+$/.test(value),
+    ),
+  },
+  parentId: {
+    requiredIfChild: helpers.withMessage(
+      'Выберите отдел',
+      (value: number | null) => !isChild?.value || !!value,
     ),
   },
 });

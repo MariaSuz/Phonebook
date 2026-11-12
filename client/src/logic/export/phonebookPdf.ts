@@ -1,4 +1,8 @@
-import type { Content, TDocumentDefinitions, TableCell } from 'pdfmake/interfaces';
+import type {
+  Content,
+  TDocumentDefinitions,
+  TableCell,
+} from 'pdfmake/interfaces';
 import type { Employee } from '@/logic/types/forms/EmployeeFormModel';
 import type { Department } from '@/logic/types/forms/DepartmentFormModel';
 import { company } from '@/config/company';
@@ -20,6 +24,10 @@ const {
   muted: COLOR_MUTED,
   line: COLOR_LINE,
 } = colors;
+
+// Подчинённый отдел: линия на расстоянии CHILD_LINE_OFFSET от края, содержимое ещё на CHILD_PADDING правее
+const CHILD_LINE_OFFSET = 4;
+const CHILD_PADDING = 12;
 
 const COLUMNS: {
   title: string;
@@ -43,40 +51,85 @@ const toLocalIsoDate = (date: Date) => {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 };
 
-const buildSection = ({ department, employees }: PhonebookSection): Content => {
-  const header: TableCell[] = COLUMNS.map(col => ({ text: col.title, style: 'tableHeader' }));
-  const rows: TableCell[][] = employees.map(employee =>
-    COLUMNS.map(col => ({ text: col.value(employee) || '—' })),
+const buildTitle = (department: Department, nested: boolean): Content => ({
+  text: department.name,
+  style: nested ? 'subDepartment' : 'department',
+  margin: [0, 0, 0, 4],
+});
+
+const buildEmployees = (employees: Employee[]): Content => {
+  if (!employees.length) {
+    return { text: 'Сотрудники отсутствуют', style: 'empty' };
+  }
+
+  const header: TableCell[] = COLUMNS.map((col) => ({
+    text: col.title,
+    style: 'tableHeader',
+  }));
+  const rows: TableCell[][] = employees.map((employee) =>
+    COLUMNS.map((col) => ({ text: col.value(employee) || '—' })),
   );
 
   return {
-    unbreakable: employees.length > 0,
-    margin: [0, 0, 0, 10],
-    stack: [
-      { text: department.name, style: 'department', margin: [0, 0, 0, 4] },
-      employees.length
-        ? {
-            table: {
-              headerRows: 1,
-              widths: COLUMNS.map((col) => col.width),
-              body: [header, ...rows],
-            },
-            layout: {
-              hLineWidth: (i: number) => (i === 1 ? 1 : i === 0 ? 0 : 0.5),
-              hLineColor: (i: number) => (i === 1 ? COLOR_PRIMARY : COLOR_LINE),
-              vLineWidth: () => 0,
-              paddingLeft: (i: number) => (i === 0 ? 0 : 6),
-              paddingRight: () => 6,
-              paddingTop: () => 2.5,
-              paddingBottom: () => 2.5,
-            },
-          }
-        : { text: 'Сотрудники отсутствуют', style: 'empty' },
-    ],
+    table: {
+      headerRows: 1,
+      widths: COLUMNS.map((col) => col.width),
+      body: [header, ...rows],
+    },
+    layout: {
+      hLineWidth: (i: number) => (i === 1 ? 1 : i === 0 ? 0 : 0.5),
+      hLineColor: (i: number) => (i === 1 ? COLOR_PRIMARY : COLOR_LINE),
+      vLineWidth: () => 0,
+      paddingLeft: (i: number) => (i === 0 ? 0 : 6),
+      paddingRight: () => 6,
+      paddingTop: () => 2.5,
+      paddingBottom: () => 2.5,
+    },
   };
 };
 
-const buildDocument = (sections: PhonebookSection[], query: string): TDocumentDefinitions => {
+const buildSection = (
+  { department, employees }: PhonebookSection,
+  nested: boolean,
+): Content => {
+  const stack: Content[] = [
+    buildTitle(department, nested),
+    buildEmployees(employees),
+  ];
+
+  if (!nested) {
+    return {
+      unbreakable: employees.length > 0,
+      margin: [0, 0, 0, 10],
+      stack,
+    };
+  }
+
+  // Подчинённый отдел — в ячейке с линией слева.
+  // Отступ снизу внутри ячейки, чтобы линия между соседними подотделами шла без разрывов.
+  return {
+    margin: [CHILD_LINE_OFFSET, 0, 0, 0],
+    table: {
+      widths: ['*'],
+      dontBreakRows: employees.length > 0,
+      body: [[{ stack }]],
+    },
+    layout: {
+      vLineWidth: (i: number) => (i === 0 ? 1 : 0),
+      vLineColor: () => COLOR_LINE,
+      hLineWidth: () => 0,
+      paddingLeft: () => CHILD_PADDING,
+      paddingRight: () => 0,
+      paddingTop: () => 0,
+      paddingBottom: () => 10,
+    },
+  };
+};
+
+const buildDocument = (
+  sections: PhonebookSection[],
+  query: string,
+): TDocumentDefinitions => {
   const scope = query ? `запрос «${query}»` : 'весь справочник';
 
   return {
@@ -91,7 +144,13 @@ const buildDocument = (sections: PhonebookSection[], query: string): TDocumentDe
       subtitle: { fontSize: 7.5, color: COLOR_MUTED, characterSpacing: 1 },
       meta: { fontSize: 8, color: COLOR_MUTED, alignment: 'right' },
       department: { fontSize: 11, bold: true, color: COLOR_PRIMARY },
-      tableHeader: { fontSize: 7, bold: true, color: COLOR_SECONDARY, characterSpacing: 0.6 },
+      subDepartment: { fontSize: 9.5, bold: true, color: COLOR_PRIMARY },
+      tableHeader: {
+        fontSize: 7,
+        bold: true,
+        color: COLOR_SECONDARY,
+        characterSpacing: 0.6,
+      },
       empty: { fontSize: 8.5, color: COLOR_MUTED },
     },
     content: [
@@ -103,7 +162,10 @@ const buildDocument = (sections: PhonebookSection[], query: string): TDocumentDe
             margin: [10, 0, 0, 0],
             stack: [
               { text: 'Телефонный справочник', style: 'title' },
-              { text: `${company.name} · ${company.subtitle}`.toUpperCase(), style: 'subtitle' },
+              {
+                text: `${company.name} · ${company.subtitle}`.toUpperCase(),
+                style: 'subtitle',
+              },
             ],
           },
           {
@@ -115,10 +177,23 @@ const buildDocument = (sections: PhonebookSection[], query: string): TDocumentDe
         columnGap: 0,
       },
       {
-        canvas: [{ type: 'line', x1: 0, y1: 0, x2: 762, y2: 0, lineWidth: 2, lineColor: COLOR_PRIMARY }],
+        canvas: [
+          {
+            type: 'line',
+            x1: 0,
+            y1: 0,
+            x2: 762,
+            y2: 0,
+            lineWidth: 2,
+            lineColor: COLOR_PRIMARY,
+          },
+        ],
         margin: [0, 8, 0, 14],
       },
-      ...sections.map(buildSection),
+      // При поиске подотдел может оказаться без родителя — тогда не сдвигаем, как и на экране
+      ...sections.map((section) =>
+        buildSection(section, !!section.department.parentId && !query),
+      ),
     ],
     footer: (currentPage, pageCount) => ({
       text: `Стр. ${currentPage} из ${pageCount}`,
@@ -130,7 +205,10 @@ const buildDocument = (sections: PhonebookSection[], query: string): TDocumentDe
   };
 };
 
-export async function exportPhonebookPdf(sections: PhonebookSection[], query: string) {
+export async function exportPhonebookPdf(
+  sections: PhonebookSection[],
+  query: string,
+) {
   // Библиотека тяжёлая (~800 КБ), поэтому грузим её только по нажатию кнопки
   const { default: pdfMake } = await import('pdfmake/build/pdfmake');
 

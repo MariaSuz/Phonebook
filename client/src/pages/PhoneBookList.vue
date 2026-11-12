@@ -76,7 +76,10 @@
         @change="onDepartmentsReordered"
       >
         <template #item="{ element: department }">
-          <div class="phone-book-content">
+          <div
+            class="phone-book-content"
+            :class="{ 'phone-book-content--child': !!department.parentId && !hasSearch }"
+          >
             <DepartmentList
               :department-id="department.id"
               :search-value="matchesDepartment(department) ? '' : searchValue"
@@ -314,6 +317,15 @@ onMounted(async () => {
   }
   .phone-book-content {
     margin-bottom: 8px;
+  }
+  // Подчинённые — со сдвигом вправо и тонкой линией слева.
+  // Отступ снизу через padding, чтобы линия между соседними подотделами не прерывалась.
+  .phone-book-content--child {
+    margin-left: 8px;
+    margin-bottom: 0;
+    padding-left: 14px;
+    padding-bottom: 8px;
+    border-left: 2px solid $color-line;
   }
   .phone-book-ghost {
     opacity: 0.5;

@@ -1,6 +1,7 @@
 export interface DepartmentCreateModel {
   name: string;
   sortOrder: number;
+  parentId: number | null;
 }
 
 export interface Department extends DepartmentCreateModel {

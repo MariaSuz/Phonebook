@@ -2,6 +2,7 @@
   <VCard
     ref="rootCard"
     class="departments"
+    :class="{ 'departments--child': !!department?.parentId && !isSearching }"
   >
     <div
       class="departments-table-header"
@@ -25,6 +26,16 @@
           class="departments-header-department"
           v-html="highlightDepartmentName(department?.name)"
         ></span>
+        <span
+          v-if="parentChipLabel"
+          class="departments-parent-chip"
+        >
+          <VIcon
+            icon="mdi-subdirectory-arrow-right"
+            size="x-small"
+          />
+          {{ parentChipLabel }}
+        </span>
         </div>
         <template v-if="!collapsed">
           <ActionButtons
@@ -127,6 +138,12 @@
       :employees="employees"
       @cancel="closeModal"
      />
+    <SubDepartmentsWarningModal
+      v-model="modals.subDepartmentsWarning"
+      :department-name="department?.name"
+      :sub-departments="subDepartments"
+      @cancel="closeModal"
+    />
   </VCard>
 </template>
 
@@ -147,6 +164,7 @@ import ButtonComponent from '@/components/buttons/ButtonComponent.vue';
 import ActionButtons from '@/components/buttons/ActionButtons.vue';
 import TableComponent from '@/components/TableComponent.vue';
 import WarningModal from '@/components/modals/WarningModal.vue';
+import SubDepartmentsWarningModal from '@/components/modals/SubDepartmentsWarningModal.vue';
 import { highlight } from '@/logic/utils/textUtils';
 
 const props = defineProps<{
@@ -178,6 +196,7 @@ const modals = reactive({
   deleteDepartment: false,
   deleteEmployee: false,
   warningDialog: false,
+  subDepartmentsWarning: false,
 });
 
 const search = computed(() => props.searchValue ?? '');
@@ -190,6 +209,15 @@ const employees = computed(() => {
 })
 const isLoading = computed(() => departmentStore.loading || employeesStore.loading);
 const deletingEmployeeId = ref<number | null>(null);
+
+// Во время поиска подотдел может оказаться без родителя рядом — показываем, чей он
+const isSearching = computed(() => !!props.searchQuery?.trim());
+
+const parentChipLabel = computed(() => {
+  if (!isSearching.value || !department.value?.parentId) return '';
+  const parent = departmentStore.list.find(dep => dep.id === department.value?.parentId);
+  return parent ? `внутри «${parent.name}»` : '';
+});
 
 const employeeDeleteSubtitle = computed(() => {
   if (!selectedEmployee.value) return '';
@@ -218,6 +246,15 @@ const headers = [
     width: '100px'
   }
 ];
+
+const subDepartments = computed(() => {
+  if (!department.value) return [];
+  return departmentStore.childrenList(department.value.id).map(child => ({
+    id: child.id,
+    name: child.name,
+    employeesCount: employeesStore.filterEmployeesByDepartment(child.id).length,
+  }));
+});
 
 const edit = (user: Employee) => {
   selectedEmployee.value = user;
@@ -254,18 +291,24 @@ const deleteDepartment = () => {
 const confirmDeleteDepartment = async () => {
   const id = department.value?.id;
   if (!id) return;
-  const hasEmployees = employees.value.length > 0;
-  if (hasEmployees) {
+  // Подчинённые отделы - ошибка
+  if (subDepartments.value.length) {
+    modals.deleteDepartment = false;
+    modals.subDepartmentsWarning = true;
+    return;
+  }
+  // Есть сотрудники - ошибка
+  if (employees.value.length) {
     modals.deleteDepartment = false;
     modals.warningDialog = true;
-  } else {
-    try {
-      await departmentStore.deleteDepartment(id);
-      modals.deleteDepartment = false;
-      router.push('/');
-    } catch (error) {
-      console.error('Ошибка при удалении отдела:', error);
-    }
+    return;
+  }
+  try {
+    await departmentStore.deleteDepartment(id);
+    modals.deleteDepartment = false;
+    router.push('/');
+  } catch (error) {
+    console.error('Ошибка при удалении отдела:', error);
   }
 };
 
@@ -293,6 +336,26 @@ const highlightDepartmentName = (text?: string) =>
 .departments {
   border-radius: 4px !important;
   overflow: hidden;
+
+  &--child {
+    margin-left: 32px;
+  }
+
+  &-parent-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 10px;
+    border-radius: 12px;
+    background: $color-bg-muted;
+    color: $color-secondary-text;
+    font-size: 0.8rem;
+    white-space: nowrap;
+
+    .v-icon {
+      color: $color-secondary-text;
+    }
+  }
 
   &-table-header {
     display: flex;

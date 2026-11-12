@@ -29,8 +29,13 @@ model auditLog {
 model departments {
   id         Int         @id @default(autoincrement())
   name       String      @unique @db.VarChar(255)
-  sortOrder Int         @default(999)  @map("sort_order")
+  sortOrder  Int         @default(999)  @map("sort_order")
   employees  employees[]
+  parentId   Int?        @map("parent_id")
+  parent    departments?  @relation("DepartmentParent", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  children  departments[] @relation("DepartmentParent")
+
+  @@index([parentId])
 }
 
 model employees {

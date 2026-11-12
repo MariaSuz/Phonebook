@@ -1,5 +1,8 @@
 <template>
-  <div class="field">
+  <div
+    ref="fieldRef"
+    class="field"
+  >
     <label v-if="label" class="field__label">{{ label }}<span v-if="required" class="field__required">*</span></label>
   <VSelect
     :model-value="modelValue"
@@ -11,7 +14,7 @@
     v-bind="$attrs"
     :placeholder="placeholder"
     persistent-placeholder
-    :menu-props="{ contentClass: 'select-menu', offset: 4, maxHeight: 320 }"
+    :menu-props="menuProps"
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <template v-slot:prepend-inner>
@@ -28,6 +31,8 @@
 </template>
 
 <script setup lang="ts">
+import { computed, ref } from 'vue';
+import { useElementSize } from '@vueuse/core';
 
 defineOptions({ inheritAttrs: false });
 
@@ -46,6 +51,17 @@ withDefaults(defineProps<SelectProps>(), {});
 defineEmits<{
   (e: 'update:modelValue', value: string | number): void;
 }>();
+
+// Меню не шире самого поля — иначе длинные названия растягивают его за границы формы
+const fieldRef = ref<HTMLElement | null>(null);
+const { width: fieldWidth } = useElementSize(fieldRef);
+
+const menuProps = computed(() => ({
+  contentClass: 'select-menu',
+  offset: 4,
+  maxHeight: 320,
+  maxWidth: fieldWidth.value || undefined,
+}));
 </script>
 
 <style lang="scss">
@@ -80,5 +96,10 @@ defineEmits<{
     color: $color-secondary-text;
     opacity: 1;
   }
+}
+
+.select-menu .v-list-item-title {
+  white-space: normal;
+  line-height: 1.3;
 }
 </style>

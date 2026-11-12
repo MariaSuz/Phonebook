@@ -11,6 +11,28 @@ import { UpdateDepartmentDTO } from './dto/departments-update.dto';
 export class DepartmentsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  private async assertParent(parentId: number, id?: number) {
+    if (parentId === id) {
+      throw new ConflictException('Отдел не может входить сам в себя');
+    }
+    const parent = await this.prisma.departments.findUnique({
+      where: { id: parentId },
+    });
+    if (!parent) throw new NotFoundException('Родительский отдел не найден');
+    if (parent.parentId !== null) {
+      throw new ConflictException('Подотдел не может содержать подотделы');
+    }
+    if (id !== undefined) {
+      const child = await this.prisma.departments.findFirst({
+        where: { parentId: id },
+      });
+      if (child)
+        throw new ConflictException(
+          'Отдел с подотделами не может стать подотделом',
+        );
+    }
+  }
+
   async getAll() {
     return await this.prisma.departments.findMany({
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
@@ -33,10 +55,13 @@ export class DepartmentsService {
       throw new ConflictException(
         `Отдел с наименованием "${data.name}" уже существует`,
       );
+    const parentId = data.parentId ?? null;
+    if (parentId !== null) await this.assertParent(parentId);
     return await this.prisma.departments.create({
       data: {
         name: data.name,
         sortOrder: data.sortOrder ?? 999,
+        parentId,
       },
     });
   }
@@ -57,11 +82,15 @@ export class DepartmentsService {
           `Отдел с наименованием "${data.name}" уже существует`,
         );
     }
+    const parentId =
+      data.parentId !== undefined ? data.parentId : department.parentId;
+    if (parentId !== null) await this.assertParent(parentId, id);
     return await this.prisma.departments.update({
       where: { id },
       data: {
         ...(data.name !== undefined && { name: data.name }),
         ...(data.sortOrder !== undefined && { sortOrder: data.sortOrder }),
+        ...(data.parentId !== undefined && { parentId: data.parentId }),
       },
     });
   }
@@ -74,10 +103,19 @@ export class DepartmentsService {
           select: { id: true },
           take: 1,
         },
+        children: {
+          select: { id: true },
+          take: 1,
+        },
       },
     });
     if (!department) {
       throw new NotFoundException('Отдел не найден');
+    }
+    if (department.children?.length > 0) {
+      throw new ConflictException(
+        'Невозможно удалить отдел: в нём есть подотделы',
+      );
     }
     if (department.employees?.length > 0) {
       throw new ConflictException(
