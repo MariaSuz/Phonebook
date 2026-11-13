@@ -1,71 +1,50 @@
 <template>
-  <Modal
+  <MessageModal
     v-model="show"
-    class="confirm-delete"
+    icon="mdi-trash-can-outline"
+    title="Подтверждение удаления"
     max-width="400"
     @close="close"
   >
-    <div class="confirm-delete__body">
-      <div class="confirm-delete__icon">
-        <VIcon
-          icon="mdi-trash-can-outline"
-          size="28"
-          color="white"
-        />
-      </div>
-      <h3 class="confirm-delete__title font-heading">Подтверждение удаления</h3>
-      <p class="confirm-delete__message">
-        Вы уверены, что хотите удалить <strong>{{ title }}</strong>?
-      </p>
-      <p
-        v-if="subtitle"
-        class="confirm-delete__subtitle"
-      >
-        {{ subtitle }}
-      </p>
-    </div>
-    <template #footer>
-      <div class="confirm-delete__footer">
-        <ButtonComponent
-          @click="close"
-          title="Отмена"
-          buttonType="cancel"
-        />
-        <ButtonComponent
-          title="Удалить"
-          prepend-icon="mdi-trash-can-outline"
-          @click="confirmDelete"
-          buttonType="save"
-        />
-      </div>
+    <p class="dialog-card__text">
+      Вы уверены, что хотите удалить <strong>{{ title }}</strong>?
+    </p>
+    <p
+      v-if="subtitle"
+      class="dialog-card__note"
+    >
+      {{ subtitle }}
+    </p>
+    <template #actions>
+      <ButtonComponent
+        title="Отмена"
+        buttonType="cancel"
+        @click="close"
+      />
+      <ButtonComponent
+        title="Удалить"
+        prepend-icon="mdi-trash-can-outline"
+        buttonType="save"
+        @click="confirmDelete"
+      />
     </template>
-  </Modal>
+  </MessageModal>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
 import ButtonComponent from '@/components/buttons/ButtonComponent.vue';
-import Modal from '@/components/modals/Modal.vue';
+import MessageModal from '@/components/modals/MessageModal.vue';
 
-interface ConfirmDeleteProps {
-  modelValue?: boolean;
+defineProps<{
   title?: string;
   subtitle?: string;
-}
-
-interface ConfirmDeleteEmits {
-  (e: 'update:modelValue', value: boolean): void;
+}>();
+const emits = defineEmits<{
   (e: 'confirm'): void;
   (e: 'cancel'): void;
-}
+}>();
 
-const props = defineProps<ConfirmDeleteProps>();
-const emits = defineEmits<ConfirmDeleteEmits>();
-
-const show = computed({
-  get: () => props.modelValue,
-  set: (value) => emits('update:modelValue', value),
-});
+const show = defineModel<boolean>({ required: true });
 
 const close = () => {
   show.value = false;
@@ -73,65 +52,6 @@ const close = () => {
 };
 const confirmDelete = () => {
   emits('confirm');
-  close();
+  show.value = false;
 };
 </script>
-<style lang="scss">
-@import '@/styles/colors';
-
-.confirm-delete {
-  &__body {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 8px;
-    padding: 28px 32px 28px;
-  }
-
-  &__icon {
-    width: 56px;
-    height: 56px;
-    flex-shrink: 0;
-    border-radius: 50%;
-    background: rgb(var(--v-theme-primary));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 8px;
-  }
-
-  &__title {
-    margin: 0;
-    font-size: 1.125rem;
-    font-weight: 700;
-    color: $color-primary-text;
-  }
-
-  &__message {
-    margin: 4px 0 0;
-    font-size: 0.95rem;
-    line-height: 1.5;
-    color: $color-primary-text;
-
-    strong {
-      font-weight: 700;
-    }
-  }
-
-  &__subtitle {
-    margin: 0;
-    font-size: 0.85rem;
-    color: $color-secondary-text;
-  }
-
-  &__footer {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    padding: 20px 24px 24px;
-    border-top: 1px solid $color-line;
-  }
-}
-</style>

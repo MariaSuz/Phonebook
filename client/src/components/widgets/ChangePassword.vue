@@ -96,29 +96,19 @@ import { getRoleName } from '@/logic/constants/roles';
 import { showError } from '@/logic/utils/errorUtils';
 import { api } from '@/api/api';
 
-interface ChangePasswordProps {
-  modelValue?: boolean;
-}
-
 interface ChangePasswordEmits {
-  (e: 'update:modelValue', value: boolean): void;
   (e: 'save'): void;
   (e: 'cancel'): void;
 }
 
-const props = defineProps<ChangePasswordProps>();
 const emits = defineEmits<ChangePasswordEmits>();
+const show = defineModel<boolean>({ required: true });
 
 const authStore = useAuthStore();
 
 const authForm = ref({ password: '' });
 const isSubmitting = ref(false);
 const v = useVuelidate({ password: userRules.password }, authForm);
-
-const show = computed({
-  get: () => props.modelValue,
-  set: (value) => emits('update:modelValue', value),
-});
 
 const roleName = computed(() => getRoleName(authStore.authUser?.roleId));
 

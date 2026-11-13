@@ -26,6 +26,7 @@ export const FIELD_LABELS: Record<string, Record<string, string>> = {
   department: {
     name: 'Название',
     sortOrder: 'Порядок сортировки',
+    parentId: 'Входит в отдел',
   },
   file: {
     fileName: 'Имя файла',

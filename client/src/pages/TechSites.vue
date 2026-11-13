@@ -82,7 +82,8 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { onMounted, ref } from 'vue';
+import { useModals } from '@/logic/composables/useModals';
 import Breadcrumbs from '@/components/buttons/Breadcrumbs.vue';
 import ButtonComponent from '@/components/buttons/ButtonComponent.vue';
 import TechSiteForm from '@/components/forms/TechSiteForm.vue';
@@ -94,7 +95,7 @@ import type { TechSite } from '@/logic/types/forms/TechSiteFormModel';
 import { displayUrl } from '@/logic/utils/textUtils';
 
 const store = useTechSitesStore();
-const modals = reactive({ add: false, delete: false });
+const { modals } = useModals(['add', 'delete']);
 const siteToDelete = ref<TechSite | null>(null);
 
 const openSite = (site: TechSite) => {

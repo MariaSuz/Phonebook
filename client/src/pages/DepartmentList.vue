@@ -87,27 +87,12 @@
       </div>
     </VExpandTransition>
     <FormModal
-      v-model="modals.showEmployee"
-      :form-component="EmployeeForm"
-      :data="selectedEmployee"
-      :id="selectedEmployee?.id"
-      :form-type="FormTypes.SHOW"
-      @cancel="closeModal"
-    />
-    <FormModal
-      v-model="modals.addEmployee"
-      :form-component="EmployeeForm"
-      :form-type="FormTypes.ADD"
-      :department-id="department?.id"
-      @cancel="closeModal"
-    />
-    <FormModal
-      v-model="modals.editEmployee"
+      v-model="modals.employeeForm"
       :form-component="EmployeeForm"
       :data="selectedEmployee"
       :id="selectedEmployee?.id"
       :department-id="department?.id"
-      :form-type="FormTypes.EDIT"
+      :form-type="employeeFormType"
       @cancel="closeModal"
     />
     <FormModal
@@ -131,13 +116,12 @@
       @confirm="confirmDeleteEmployee"
       @cancel="closeModal"
     />
-    <WarningModal
-      v-model="modals.warningDialog"
+    <EmployeesWarning
+      v-model="modals.employeesWarning"
       :department-name="department?.name"
-      :department-id="department?.id"
       :employees="employees"
       @cancel="closeModal"
-     />
+    />
     <SubDepartmentsWarningModal
       v-model="modals.subDepartmentsWarning"
       :department-name="department?.name"
@@ -158,12 +142,12 @@ import { FormTypes } from '@/logic/types/FormTypes';
 import DepartmentForm from '@/components/forms/DepartmentForm.vue';
 import EmployeeForm from '@/components/forms/EmployeeForm.vue';
 import { useAuthStore } from '@/store/authStore';
-import { reactive } from 'vue';
+import { useModals } from '@/logic/composables/useModals';
 import ComfirmDelete from '@/components/modals/ComfirmDelete.vue';
 import ButtonComponent from '@/components/buttons/ButtonComponent.vue';
 import ActionButtons from '@/components/buttons/ActionButtons.vue';
 import TableComponent from '@/components/TableComponent.vue';
-import WarningModal from '@/components/modals/WarningModal.vue';
+import EmployeesWarning from '@/components/modals/EmployeesWarningModal.vue';
 import SubDepartmentsWarningModal from '@/components/modals/SubDepartmentsWarningModal.vue';
 import { highlight } from '@/logic/utils/textUtils';
 
@@ -188,16 +172,15 @@ const toggleCollapse = () => emit('update:collapsed', !props.collapsed);
 
 const rootCard = ref<{ $el: HTMLElement } | null>(null);
 
-const modals = reactive({
-  showEmployee: false,
-  addEmployee: false,
-  editEmployee: false,
-  editDepartment: false,
-  deleteDepartment: false,
-  deleteEmployee: false,
-  warningDialog: false,
-  subDepartmentsWarning: false,
-});
+const { modals, closeAll } = useModals([
+  'employeeForm',
+  'editDepartment',
+  'deleteDepartment',
+  'deleteEmployee',
+  'employeesWarning',
+  'subDepartmentsWarning',
+]);
+const employeeFormType = ref<FormTypes>(FormTypes.SHOW);
 
 const search = computed(() => props.searchValue ?? '');
 const department = computed(() =>
@@ -256,17 +239,14 @@ const subDepartments = computed(() => {
   }));
 });
 
-const edit = (user: Employee) => {
+const openEmployeeForm = (formType: FormTypes, user: Employee | null = null) => {
+  employeeFormType.value = formType;
   selectedEmployee.value = user;
-  modals.editEmployee = true;
+  modals.employeeForm = true;
 };
-const show = (user: Employee) => {
-  selectedEmployee.value = user;
-  modals.showEmployee = true;
-};
-const addUser = () => {
-  modals.addEmployee = true;
-};
+const edit = (user: Employee) => openEmployeeForm(FormTypes.EDIT, user);
+const show = (user: Employee) => openEmployeeForm(FormTypes.SHOW, user);
+const addUser = () => openEmployeeForm(FormTypes.ADD);
 const editDepartment = () => {
   modals.editDepartment = true;
 };
@@ -293,19 +273,16 @@ const confirmDeleteDepartment = async () => {
   if (!id) return;
   // Подчинённые отделы - ошибка
   if (subDepartments.value.length) {
-    modals.deleteDepartment = false;
     modals.subDepartmentsWarning = true;
     return;
   }
   // Есть сотрудники - ошибка
   if (employees.value.length) {
-    modals.deleteDepartment = false;
-    modals.warningDialog = true;
+    modals.employeesWarning = true;
     return;
   }
   try {
     await departmentStore.deleteDepartment(id);
-    modals.deleteDepartment = false;
     router.push('/');
   } catch (error) {
     console.error('Ошибка при удалении отдела:', error);
@@ -313,12 +290,7 @@ const confirmDeleteDepartment = async () => {
 };
 
 const closeModal = () => {
-  modals.showEmployee = false;
-  modals.addEmployee = false;
-  modals.editEmployee = false;
-  modals.editDepartment = false;
-  modals.deleteDepartment = false;
-  modals.deleteEmployee = false;
+  closeAll();
   selectedEmployee.value = null;
 };
 

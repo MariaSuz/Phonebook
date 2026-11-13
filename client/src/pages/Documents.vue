@@ -129,7 +129,8 @@
 <script setup lang="ts">
 import { useFileStore } from '@/store/filesStore';
 import type { FileFormModel } from '@/logic/types/forms/FileFormModel';
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
+import { useModals } from '@/logic/composables/useModals';
 import Breadcrumbs from '@/components/buttons/Breadcrumbs.vue';
 import FileForm from '@/components/forms/FileForm.vue';
 import { FormTypes } from '@/logic/types/FormTypes';
@@ -146,10 +147,7 @@ const route = useRoute();
 const filesStore = useFileStore();
 const authStore = useAuthStore();
 const selectedFile = ref<FileFormModel | null>(null);
-const modals = reactive({
-  add: false,
-  delete: false,
-});
+const { modals, closeAll } = useModals(['add', 'delete']);
 
 const activeGroup = ref<number>(ALL_GROUP);
 const searchValue = ref(typeof route.query.q === 'string' ? route.query.q : '');
@@ -201,8 +199,7 @@ const openAddModal = () => {
   modals.add = true;
 };
 const closeModal = () => {
-  modals.add = false;
-  modals.delete = false;
+  closeAll();
   selectedFile.value = null;
 };
 

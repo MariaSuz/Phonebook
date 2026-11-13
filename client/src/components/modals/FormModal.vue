@@ -1,28 +1,26 @@
 <template>
   <Modal
-      v-model="modalValue"
-      backgroundColor="white"
-      :width="width"
-    >
-      <Component
-        :is="formComponent"
-        :data="data"
-        :id="id"
-        :department-id="departmentId"
-        :form-type="formType"
-        @cancel="closeModalEmit"
-      />
+    v-model="show"
+    :width="width"
+  >
+    <Component
+      :is="formComponent"
+      :key="`${formType}-${id ?? ''}`"
+      :data="data"
+      :id="id"
+      :department-id="departmentId"
+      :form-type="formType"
+      @cancel="close"
+    />
   </Modal>
 </template>
 
 <script setup lang="ts">
 import Modal from '@/components/modals/Modal.vue';
 import { FormTypes } from '@/logic/types/FormTypes';
-import { computed } from 'vue';
 import type { Component } from 'vue';
 
 interface ModalProps {
-  modelValue: boolean;
   data?: any;
   formComponent: Component;
   formType: FormTypes;
@@ -31,28 +29,18 @@ interface ModalProps {
   width?: string | number;
 }
 
-const props = withDefaults(defineProps<ModalProps>(), {
+withDefaults(defineProps<ModalProps>(), {
   width: 750,
 });
 
-interface Emits {
-  (e: 'update:modelValue', value: boolean): void;
+const emit = defineEmits<{
   (e: 'cancel'): void;
-}
+}>();
 
-const emit = defineEmits<Emits>();
+const show = defineModel<boolean>({ required: true });
 
-const modalValue = computed({
-  get: () => props.modelValue,
-  set: (value: boolean) => emit('update:modelValue', value)
-});
-
-const closeModalEmit = () => {
-  modalValue.value = false;
+const close = () => {
+  show.value = false;
   emit('cancel');
 };
 </script>
-
-<style lang="scss">
-</style>
-

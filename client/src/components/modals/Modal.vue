@@ -2,8 +2,6 @@
   <VDialog
     v-model="show"
     class="modal"
-    overlay-color="#000"
-    overlay-opacity="1"
     scroll-strategy="none"
   >
     <VCard>
@@ -32,26 +30,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-
-interface ModalProps {
-  modelValue?: boolean;
+defineProps<{
   headerMessage?: string;
   hideClose?: boolean;
-}
-
-interface ModalEmits {
-  (e: 'update:modelValue', value: boolean): void;
+}>();
+const emits = defineEmits<{
   (e: 'close'): void;
-}
+}>();
 
-const props = defineProps<ModalProps>();
-const emits = defineEmits<ModalEmits>();
-
-const show = computed({
-  get: () => props.modelValue,
-  set: (value) => emits('update:modelValue', value),
-});
+const show = defineModel<boolean>({ required: true });
 
 const close = () => {
   show.value = false;

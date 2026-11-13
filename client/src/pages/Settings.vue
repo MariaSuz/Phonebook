@@ -70,21 +70,15 @@
       </template>
     </TableComponent>
     <FormModal
-      v-model="modal.addUser"
+      v-model="modals.userForm"
       :form-component="UserForm"
-      :form-type="FormTypes.ADD"
-      @cancel="closeModal"
-    />
-    <FormModal
-      v-model="modal.editUser"
-      :form-component="UserForm"
-      :form-type="FormTypes.EDIT"
+      :form-type="userFormType"
       :data="selectedUser"
       :id="selectedUser?.id"
       @cancel="closeModal"
     />
     <ComfirmDelete
-      v-model="modal.deleteUser"
+      v-model="modals.deleteUser"
       :title="selectedUser?.userName"
       :subtitle="selectedUser ? roleLabel(selectedUser.roleId) : ''"
       @confirm="confirmDelete"
@@ -97,7 +91,8 @@
 import { useUserStore } from '@/store/usersStore';
 import { useAuthStore } from '@/store/authStore';
 import { FormTypes } from '@/logic/types/FormTypes';
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
+import { useModals } from '@/logic/composables/useModals';
 import Breadcrumbs from '@/components/buttons/Breadcrumbs.vue';
 import UserForm from '@/components/forms/UserForm.vue';
 import FormModal from '@/components/modals/FormModal.vue';
@@ -126,11 +121,8 @@ const headers = [
 
 const selectedUser = ref<null | User>(null);
 const users = computed(() => userStore.list);
-const modal = reactive({
-  editUser: false,
-  addUser: false,
-  deleteUser: false,
-});
+const { modals, closeAll } = useModals(['userForm', 'deleteUser']);
+const userFormType = ref<FormTypes>(FormTypes.ADD);
 
 const isAdmin = computed(() => authStore.isAdmin);
 
@@ -165,15 +157,17 @@ const isSelf = (user: User) => user.id === authStore.authUser?.id;
 
 const roleLabel = (roleId: number) => getRoleName(roleId) ?? `Роль ${roleId}`;
 
-const edit = (user: User) => {
+const openUserForm = (formType: FormTypes, user: User | null = null) => {
+  userFormType.value = formType;
   selectedUser.value = user;
-  modal.editUser = true;
+  modals.userForm = true;
 };
+const edit = (user: User) => openUserForm(FormTypes.EDIT, user);
 
 const removeUser = async (user: User) => {
   if (isSelf(user)) return;
   selectedUser.value = user;
-  modal.deleteUser = true;
+  modals.deleteUser = true;
 };
 const confirmDelete = async () => {
   if (!selectedUser.value) return;
@@ -184,14 +178,10 @@ const confirmDelete = async () => {
   }
 };
 
-const createUser = () => {
-  modal.addUser = true;
-};
+const createUser = () => openUserForm(FormTypes.ADD);
 
 const closeModal = () => {
-  modal.addUser = false;
-  modal.editUser = false;
-  modal.deleteUser = false;
+  closeAll();
   selectedUser.value = null;
 };
 
