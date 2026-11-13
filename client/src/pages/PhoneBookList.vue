@@ -86,7 +86,7 @@
               :search-query="searchValue"
               :collapsed="isCollapsed(department)"
               :sort-mode="isDragMode"
-              @update:collapsed="collapsedDepartments[department.id] = $event"
+              @update:collapsed="onCollapsedChange(department, $event)"
             />
           </div>
         </template>
@@ -170,6 +170,19 @@ const setAllCollapsed = (value: boolean) => {
     updated[department.id] = value;
   }
   collapsedDepartments.value = updated;
+};
+
+// Сворачивание отдела один раз сворачивает и его подотделы.
+// Состояние подотделов остаётся независимым, поэтому их можно развернуть при свёрнутом родителе.
+const onCollapsedChange = (department: Department, value: boolean) => {
+  collapsedDepartments.value[department.id] = value;
+  if (!value) return;
+
+  for (const child of departmentStore.orderedList) {
+    if (child.parentId === department.id) {
+      collapsedDepartments.value[child.id] = true;
+    }
+  }
 };
 
 const collapseAll = () => setAllCollapsed(true);
@@ -316,7 +329,7 @@ onMounted(async () => {
     }
   }
   .phone-book-content {
-    margin-bottom: 8px;
+    margin-bottom: 16px;
   }
   // Подчинённые — со сдвигом вправо и тонкой линией слева.
   // Отступ снизу через padding, чтобы линия между соседними подотделами не прерывалась.
@@ -324,8 +337,12 @@ onMounted(async () => {
     margin-left: 8px;
     margin-bottom: 0;
     padding-left: 14px;
-    padding-bottom: 8px;
+    padding-bottom: 16px;
     border-left: 2px solid $color-line;
+    &:not(:has(+ .phone-book-content--child)) {
+      padding-bottom: 0;
+      margin-bottom: 16px;
+    }
   }
   .phone-book-ghost {
     opacity: 0.5;
