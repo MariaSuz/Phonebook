@@ -39,11 +39,8 @@
       icon="mdi-text"
       :disabled="isLoading"
     />
-    <TextField
+    <IconPicker
       v-model="site.icon"
-      label="Иконка (MDI)"
-      placeholder="mdi-database"
-      icon="mdi-emoticon-outline"
       :disabled="isLoading"
     />
   </BaseForm>
@@ -56,6 +53,7 @@ import BaseForm from './BaseForm.vue';
 import { useVuelidate } from '@vuelidate/core';
 import { FormTypes } from '@/logic/types/FormTypes';
 import type { TechSiteCreateModel } from '@/logic/types/forms/TechSiteFormModel';
+import IconPicker from '@/components/inputs/IconPicker.vue';
 import { useTechSitesStore } from '@/store/techSitesStore';
 import { techSiteRules } from '@/logic/validation/techSiteValidation';
 
