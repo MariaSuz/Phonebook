@@ -75,7 +75,7 @@
     <ComfirmDelete
       v-model="modals.delete"
       :title="siteToDelete?.name"
-      @confirm="confirmDelete"
+      :action="confirmDelete"
       @cancel="modals.delete = false"
     />
   </div>
@@ -109,8 +109,6 @@ const askDelete = (site: TechSite) => {
 
 const confirmDelete = async () => {
   if (siteToDelete.value) await store.deleteSite(siteToDelete.value.id);
-  modals.delete = false;
-  siteToDelete.value = null;
 };
 
 onMounted(() => store.getSites());

@@ -71,7 +71,7 @@
     <ComfirmDelete
       v-model="deleteModal"
       title="этот анонс"
-      @confirm="confirmDelete"
+      :action="confirmDelete"
       @cancel="deleteModal = false"
     />
   </div>
@@ -83,8 +83,7 @@ import Breadcrumbs from '@/components/buttons/Breadcrumbs.vue';
 import ButtonComponent from '@/components/buttons/ButtonComponent.vue';
 import TableComponent from '@/components/TableComponent.vue';
 import ComfirmDelete from '@/components/modals/ComfirmDelete.vue';
-import Modal from '@/components/modals/Modal.vue';
-import AnnouncementForm from '@/components/forms/AnnouncementForm.vue';
+import Modal from '@/components/modals/Modal.vue';import AnnouncementForm from '@/components/forms/AnnouncementForm.vue';
 import { FormTypes } from '@/logic/types/FormTypes';
 import type { AnnouncementFormModel } from '@/logic/types/forms/AnnouncementFormModel';
 import { useAnnouncementsStore } from '@/store/announcementsStore';
@@ -140,8 +139,6 @@ const askDelete = (item: AnnouncementFormModel) => {
 
 const confirmDelete = async () => {
   if (itemToDelete.value) await store.deleteAnnouncement(itemToDelete.value.id);
-  deleteModal.value = false;
-  itemToDelete.value = null;
 };
 
 onMounted(() => store.getAll());

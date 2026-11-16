@@ -48,6 +48,7 @@ import { FormTypes } from '@/logic/types/FormTypes';
 import ButtonComponent from '@/components/buttons/ButtonComponent.vue';
 import { computed } from 'vue';
 import { useAlertStore } from '@/store/alertStore';
+import { getErrorMessage } from '@/logic/utils/errorUtils';
 
 interface ValidationLike {
   $validate: () => Promise<boolean>;
@@ -97,10 +98,13 @@ const onSubmitForm = async () => {
 
   try {
     await props.submit();
-    emit('cancel');
-  } catch {
-    // ошибку уже показал showError, форма остаётся открытой
+  } catch (error) {
+    // Стор обычно уже положил ошибку в alertStore; если нет - показываем сами
+    if (!alertStore.alert) alertStore.error(getErrorMessage(error));
+    return;
   }
+  alertStore.success('Сохранено');
+  emit('cancel');
 };
 </script>
 

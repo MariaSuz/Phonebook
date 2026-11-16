@@ -120,7 +120,7 @@
       v-model="modals.delete"
       :title="selectedFile?.fileName"
       :subtitle="deleteSubtitle"
-      @confirm="confirmDelete"
+      :action="confirmDelete"
       @cancel="closeModal"
     />
   </div>
@@ -134,8 +134,7 @@ import { useModals } from '@/logic/composables/useModals';
 import Breadcrumbs from '@/components/buttons/Breadcrumbs.vue';
 import FileForm from '@/components/forms/FileForm.vue';
 import { FormTypes } from '@/logic/types/FormTypes';
-import FormModal from '@/components/modals/FormModal.vue';
-import ComfirmDelete from '@/components/modals/ComfirmDelete.vue';
+import FormModal from '@/components/modals/FormModal.vue';import ComfirmDelete from '@/components/modals/ComfirmDelete.vue';
 import ButtonComponent from '@/components/buttons/ButtonComponent.vue';
 import SearchInput from '@/components/inputs/SearchInput.vue';
 import { useAuthStore } from '@/store/authStore';

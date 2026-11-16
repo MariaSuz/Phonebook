@@ -81,7 +81,7 @@
       v-model="modals.deleteUser"
       :title="selectedUser?.userName"
       :subtitle="selectedUser ? roleLabel(selectedUser.roleId) : ''"
-      @confirm="confirmDelete"
+      :action="confirmDelete"
       @cancel="closeModal"
     />
   </div>
@@ -95,8 +95,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useModals } from '@/logic/composables/useModals';
 import Breadcrumbs from '@/components/buttons/Breadcrumbs.vue';
 import UserForm from '@/components/forms/UserForm.vue';
-import FormModal from '@/components/modals/FormModal.vue';
-import ComfirmDelete from '@/components/modals/ComfirmDelete.vue';
+import FormModal from '@/components/modals/FormModal.vue';import ComfirmDelete from '@/components/modals/ComfirmDelete.vue';
 import ButtonComponent from '@/components/buttons/ButtonComponent.vue';
 import TableComponent from '@/components/TableComponent.vue';
 import SearchInput from '@/components/inputs/SearchInput.vue';
@@ -171,11 +170,7 @@ const removeUser = async (user: User) => {
 };
 const confirmDelete = async () => {
   if (!selectedUser.value) return;
-  try {
-    await userStore.deleteUser(selectedUser.value.id!);
-  } catch (error) {
-    console.error('Ошибка удаления:', error);
-  }
+  await userStore.deleteUser(selectedUser.value.id!);
 };
 
 const createUser = () => openUserForm(FormTypes.ADD);

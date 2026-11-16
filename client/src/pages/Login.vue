@@ -22,7 +22,6 @@
         <h1 class="login-page__title font-heading">Телефонный справочник</h1>
         <p class="login-page__subtitle">Войдите, чтобы продолжить</p>
       </div>
-      <AlertMessage />
       <VForm @submit.prevent="sendLoginForm">
         <div class="login-page__content">
           <TextField
@@ -60,6 +59,10 @@
           />
         </div>
       </VForm>
+      <Feedback
+        :feedback="feedback"
+        @close="clearFeedback"
+      />
     </VCard>
   </div>
 </template>
@@ -70,15 +73,15 @@ import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useVuelidate } from '@vuelidate/core';
 import { loginRules } from "@/logic/validation/loginValidation";
-import { useAlertStore } from "@/store/alertStore";
-import AlertMessage from "@/components/widgets/AlertMessage.vue"
+import Feedback from "@/components/widgets/Feedback.vue";
+import { useActionFeedback } from "@/logic/composables/useActionFeedback";
 import TextField from "@/components/inputs/TextField.vue";
 import ButtonComponent from "@/components/buttons/ButtonComponent.vue";
 import { company } from '@/config/company';
 
 const authStore = useAuthStore();
 const router = useRouter();
-const alertStore = useAlertStore();
+const { feedback, showError, clearFeedback } = useActionFeedback();
 const authForm = ref({
   userName: "",
   password: "",
@@ -94,7 +97,7 @@ const cancelAction = () => {
 
 const sendLoginForm = async() => {
   if (isSubmitting.value) return;
-  alertStore.clear();
+  clearFeedback();
   const isValid = await v.value.$validate();
   if (!isValid) {
     // Показываем все ошибки
@@ -109,6 +112,8 @@ const sendLoginForm = async() => {
     });
     if (result.success) {
       router.push('/');
+    } else {
+      showError(new Error(result.error));
     }
   } finally {
     isSubmitting.value = false;

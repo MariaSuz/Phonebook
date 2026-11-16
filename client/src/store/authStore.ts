@@ -2,7 +2,6 @@ import { defineStore } from 'pinia';
 import { api } from '@/api/api';
 import router from '@/router';
 import { computed, ref } from 'vue';
-import { useAlertStore } from './alertStore';
 import { getErrorMessage } from '@/logic/utils/errorUtils';
 import { isTokenExpired } from '@/logic/utils/tokenUtils';
 import {
@@ -58,8 +57,6 @@ export const useAuthStore = defineStore('auth', () => {
       return { success: true, data: response.data };
     } catch (error: any) {
       const errorMessage = getErrorMessage(error);
-      const alertStore = useAlertStore();
-      alertStore.error(errorMessage);
       clearAuth();
       return { success: false, error: errorMessage };
     } finally {

@@ -23,6 +23,7 @@ const loadStoredOrder = (): number[] => {
 export const useDepartmentStore = defineStore('departments', () => {
   const departments = ref<Department[]>([]);
   const loading = ref(false);
+  const loadError = ref<unknown>(null);
   const alertStore = useAlertStore();
   const customOrder = ref<number[]>(loadStoredOrder());
 
@@ -31,8 +32,11 @@ export const useDepartmentStore = defineStore('departments', () => {
     try {
       const response = await api.get('/departments');
       departments.value = response.data;
+      // Сбрасываем только после успеха, чтобы при повторе экран ошибки не мигал
+      loadError.value = null;
     } catch (error: any) {
-      alertStore.error(getErrorMessage(error));
+      if (departments.value.length) alertStore.error(getErrorMessage(error));
+      else loadError.value = error;
     } finally {
       loading.value = false;
     }
@@ -137,5 +141,6 @@ export const useDepartmentStore = defineStore('departments', () => {
     updateDepartmentsOrder,
     resetDepartmentsOrder,
     loading,
+    loadError,
   };
 });

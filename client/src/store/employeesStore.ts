@@ -17,6 +17,7 @@ export const useEmployeesStore = defineStore('employee', () => {
   const loading = ref(false);
   const listLoading = ref(false);
   const allLoading = ref(false);
+  const loadError = ref<unknown>(null);
   const alertStore = useAlertStore();
 
   const list = computed(() => employees.value);
@@ -29,8 +30,11 @@ export const useEmployeesStore = defineStore('employee', () => {
     try {
       const response = await api.get('/employees');
       employees.value = response.data;
+      // Сбрасываем только после успеха, чтобы при повторе экран ошибки не мигал
+      loadError.value = null;
     } catch (error: any) {
-      alertStore.error(getErrorMessage(error));
+      if (employees.value.length) alertStore.error(getErrorMessage(error));
+      else loadError.value = error;
     } finally {
       listLoading.value = false;
     }
@@ -117,6 +121,7 @@ export const useEmployeesStore = defineStore('employee', () => {
     loading,
     listLoading,
     allLoading,
+    loadError,
     filterEmployeesByDepartment,
   };
 });

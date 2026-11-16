@@ -93,7 +93,8 @@ import ButtonComponent from '@/components/buttons/ButtonComponent.vue';
 import { userRules } from '@/logic/validation/userValidation';
 import { useAuthStore } from '@/store/authStore';
 import { getRoleName } from '@/logic/constants/roles';
-import { showError } from '@/logic/utils/errorUtils';
+import { useAlertStore } from '@/store/alertStore';
+import { getErrorMessage } from '@/logic/utils/errorUtils';
 import { api } from '@/api/api';
 
 interface ChangePasswordEmits {
@@ -105,6 +106,7 @@ const emits = defineEmits<ChangePasswordEmits>();
 const show = defineModel<boolean>({ required: true });
 
 const authStore = useAuthStore();
+const alertStore = useAlertStore();
 
 const authForm = ref({ password: '' });
 const isSubmitting = ref(false);
@@ -153,6 +155,7 @@ const close = () => {
 
 const sendChangePasswordForm = async () => {
   if (isSubmitting.value) return;
+  alertStore.clear();
   const isValid = await v.value.$validate();
   if (!isValid) {
     v.value.$touch();
@@ -161,14 +164,17 @@ const sendChangePasswordForm = async () => {
   isSubmitting.value = true;
   try {
     await api.put(`/users/${authStore.authUser?.id}`, { password: authForm.value.password });
-    show.value = false;
-    resetForm();
-    emits('save');
   } catch (error) {
-    showError(error);
+    alertStore.error(getErrorMessage(error));
+    return;
   } finally {
     isSubmitting.value = false;
   }
+
+  alertStore.success('Пароль изменён');
+  show.value = false;
+  resetForm();
+  emits('save');
 };
 </script>
 <style scoped lang="scss">

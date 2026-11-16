@@ -106,14 +106,14 @@
     <ComfirmDelete
       v-model="modals.deleteDepartment"
       :title="department?.name"
-      @confirm="confirmDeleteDepartment"
+      :action="confirmDeleteDepartment"
       @cancel="closeModal"
     />
     <ComfirmDelete
       v-model="modals.deleteEmployee"
       :title="selectedEmployee?.fullName"
       :subtitle="employeeDeleteSubtitle"
-      @confirm="confirmDeleteEmployee"
+      :action="confirmDeleteEmployee"
       @cancel="closeModal"
     />
     <EmployeesWarning
@@ -266,11 +266,6 @@ const confirmDeleteEmployee = async () => {
   }
 };
 const deleteDepartment = () => {
-  modals.deleteDepartment = true;
-};
-const confirmDeleteDepartment = async () => {
-  const id = department.value?.id;
-  if (!id) return;
   // Подчинённые отделы - ошибка
   if (subDepartments.value.length) {
     modals.subDepartmentsWarning = true;
@@ -281,12 +276,13 @@ const confirmDeleteDepartment = async () => {
     modals.employeesWarning = true;
     return;
   }
-  try {
-    await departmentStore.deleteDepartment(id);
-    router.push('/');
-  } catch (error) {
-    console.error('Ошибка при удалении отдела:', error);
-  }
+  modals.deleteDepartment = true;
+};
+const confirmDeleteDepartment = async () => {
+  const id = department.value?.id;
+  if (!id) return;
+  await departmentStore.deleteDepartment(id);
+  router.push('/');
 };
 
 const closeModal = () => {

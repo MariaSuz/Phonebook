@@ -2,7 +2,10 @@
   <div class="phone-book">
     <div class="phone-book-header">
       <h1 class="phone-book-header-title font-heading">Телефонный справочник</h1>
-      <div class="phone-book-header-actions">
+      <div
+        v-if="!loadError"
+        class="phone-book-header-actions"
+      >
         <ButtonComponent
           prepend-icon="mdi-sort"
           title="Порядок отделов"
@@ -21,7 +24,10 @@
         />
       </div>
     </div>
-    <div class="phone-book-search">
+    <div
+      v-if="!loadError"
+      class="phone-book-search"
+    >
       <SearchInput
         v-model="searchValue"
         label="Поиск по сотрудникам и отделам"
@@ -45,7 +51,7 @@
       />
     </div>
     <div
-      v-if="isDragMode"
+      v-if="isDragMode && !loadError"
       class="phone-book-drag-hint"
     >
       <span>Тяните за шапку отдела, чтобы изменить порядок. Новый порядок сохраняется сразу.</span>
@@ -60,7 +66,15 @@
         @click="toggleDragMode"
       />
     </div>
-    <PhoneBookSkeleton v-if="employeesStore.listLoading"/>
+    <ErrorState
+      v-if="loadError"
+      class="phone-book-error"
+      title="Не удалось загрузить справочник"
+      :error="loadError"
+      :loading="isReloading"
+      @retry="loadPhoneBook"
+    />
+    <PhoneBookSkeleton v-else-if="isReloading || employeesStore.listLoading"/>
     <div
       v-else
       class="phone-book-list"
@@ -129,6 +143,7 @@ import FormModal from '@/components/modals/FormModal.vue';
 import { FormTypes } from '@/logic/types/FormTypes';
 import DepartmentForm from '@/components/forms/DepartmentForm.vue';
 import PhoneBookSkeleton from '@/components/PhoneBookSkeleton.vue';
+import ErrorState from '@/components/widgets/ErrorState.vue';
 
 const searchValue = ref('');
 const isDragMode = ref(false);
@@ -259,10 +274,22 @@ const addDepartment = () => {
   isShowModalAddDepartment.value = true;
 };
 
-onMounted(async () => {
-  await departmentStore.getDepartments();
-  await employeesStore.getEmployees();
-});
+// Загрузка справочника
+const loadError = computed(() => departmentStore.loadError ?? employeesStore.loadError);
+const isReloading = ref(false);
+
+const loadPhoneBook = async () => {
+  isReloading.value = true;
+  try {
+    await departmentStore.getDepartments();
+    // Без отделов сотрудников показывать некуда
+    if (!departmentStore.loadError) await employeesStore.getEmployees();
+  } finally {
+    isReloading.value = false;
+  }
+};
+
+onMounted(loadPhoneBook);
 </script>
 
 <style lang="scss">
@@ -361,6 +388,9 @@ onMounted(async () => {
     display: flex;
     justify-content: center;
     align-items: center;
+  }
+  &-error {
+    margin-top: 20px;
   }
 }
 </style>
