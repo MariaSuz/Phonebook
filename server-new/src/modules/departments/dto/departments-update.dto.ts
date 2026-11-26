@@ -8,9 +8,5 @@ export class UpdateDepartmentDTO {
 
   @IsOptional()
   @IsInt()
-  sortOrder?: number;
-
-  @IsOptional()
-  @IsInt()
   parentId?: number | null;
 }

@@ -59,6 +59,7 @@
         <TableComponent
           :table-key="department?.id"
           :items="employees"
+          :reorderable="sortMode && authenticationUser && !employeesStore.reordering"
           :headers="headers"
           :is-loading="isLoading"
           :search="search"
@@ -75,6 +76,7 @@
           @edit="edit"
           @delete="removeEmployee"
           @no-data-action="addUser"
+          @reorder="onEmployeesReordered"
         >
           <template
             v-for="field in highlightableFields"
@@ -187,9 +189,12 @@ const department = computed(() =>
   departmentStore.list.find(dep => dep.id === +props.departmentId)
 );
 const authenticationUser = computed(() => authStore.isAuthenticated);
-const employees = computed(() => {
-  return (employeesStore.list || []).filter(user => user.departmentId == +props.departmentId);
-})
+const employees = computed(() =>
+  employeesStore.filterEmployeesByDepartment(+props.departmentId)
+);
+const onEmployeesReordered = (ids: number[]) => {
+  employeesStore.reorderEmployees(+props.departmentId, ids);
+};
 const isLoading = computed(() => departmentStore.loading || employeesStore.loading);
 const deletingEmployeeId = ref<number | null>(null);
 
@@ -359,7 +364,6 @@ const highlightDepartmentName = (text?: string) =>
   .department-name-highlight {
     background: $color-bg-muted;
     color: rgb(var(--v-theme-primary));
-    padding: 1px 6px;
     border-radius: 4px;
   }
 
@@ -402,7 +406,6 @@ const highlightDepartmentName = (text?: string) =>
   .highlight {
     background-color: rgba(var(--v-theme-primary), 0.14);
     color: rgb(var(--v-theme-primary));
-    padding: 2px 4px;
     border-radius: 3px;
     font-weight: 600;
   }

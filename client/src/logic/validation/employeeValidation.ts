@@ -2,12 +2,11 @@ import {
   helpers,
   required,
   minLength,
-  between,
 } from '@vuelidate/validators';
 
 export const employeeRules = {
   fullName: {
-    required: helpers.withMessage('Имя обязателено для заполнения', required),
+    required: helpers.withMessage('Имя обязательно для заполнения', required),
     minLength: helpers.withMessage(
       'Имя должно содержать минимум 2 символа',
       minLength(2),
@@ -49,22 +48,8 @@ export const employeeRules = {
   },
   departmentId: {
     required: helpers.withMessage(
-      'Подразделение обязателено для заполнения',
+      'Подразделение обязательно для заполнения',
       required,
-    ),
-  },
-  sortOrder: {
-    validFormat: helpers.withMessage(
-      'Приоритет сортировки может содержать только цифры',
-      (value: string) => !value || /^\d+$/.test(value),
-    ),
-    between: helpers.withMessage(
-      'Приоритет сортировки должен быть от 1 до 999',
-      between(1, 999),
-    ),
-    numeric: helpers.withMessage(
-      'Приоритет сортировки должен быть числом',
-      (value: string) => !value || /^\d+$/.test(value),
     ),
   },
 };

@@ -7,8 +7,9 @@
         class="phone-book-header-actions"
       >
         <ButtonComponent
+          v-if="authenticationUser"
           prepend-icon="mdi-sort"
-          title="Порядок отделов"
+          title="Изменить порядок"
           :active="isDragMode"
           :chip="isDragMode ? 'ВКЛ' : undefined"
           buttonType="cancel"
@@ -54,12 +55,7 @@
       v-if="isDragMode && !loadError"
       class="phone-book-drag-hint"
     >
-      <span>Тяните за шапку отдела, чтобы изменить порядок. Новый порядок сохраняется сразу.</span>
-      <ButtonComponent
-        title="Сбросить сортировку"
-        buttonType="cancel"
-        @click="resetDepartmentsOrder"
-      />
+      <span>Перетаскивайте отделы и сотрудников, чтобы изменить порядок. Изменения сохраняются сразу.</span>
       <ButtonComponent
         title="Готово"
         buttonType="cancel"
@@ -80,28 +76,55 @@
       class="phone-book-list"
     >
       <draggable
-        v-model="orderedDepartments"
+        v-model="departmentGroups"
         item-key="id"
         tag="div"
         :animation="200"
-        handle=".departments-table-header"
-        :disabled="!isDragMode"
+        handle=".phone-book-parent .departments-table-header"
+        :group="{ name: 'departments', pull: false, put: false }"
+        :disabled="!isDragMode || departmentStore.reordering"
         ghost-class="phone-book-ghost"
-        @change="onDepartmentsReordered"
+        @change="onParentsReordered"
       >
-        <template #item="{ element: department }">
-          <div
-            class="phone-book-content"
-            :class="{ 'phone-book-content--child': !!department.parentId && !hasSearch }"
-          >
-            <DepartmentList
-              :department-id="department.id"
-              :search-value="matchesDepartment(department) ? '' : searchValue"
-              :search-query="searchValue"
-              :collapsed="isCollapsed(department)"
-              :sort-mode="isDragMode"
-              @update:collapsed="onCollapsedChange(department, $event)"
-            />
+        <template #item="{ element: group }">
+          <div class="phone-book-group">
+            <div class="phone-book-content phone-book-parent">
+              <DepartmentList
+                :department-id="group.parent.id"
+                :search-value="matchesDepartment(group.parent) ? '' : searchValue"
+                :search-query="searchValue"
+                :collapsed="isCollapsed(group.parent)"
+                :sort-mode="isDragMode"
+                @update:collapsed="onCollapsedChange(group.parent, $event)"
+              />
+            </div>
+            <draggable
+              v-model="group.children"
+              item-key="id"
+              tag="div"
+              :animation="200"
+              handle=".phone-book-sub .departments-table-header"
+              :group="{ name: `children-${group.id}`, pull: false, put: false }"
+              :disabled="!isDragMode || departmentStore.reordering"
+              ghost-class="phone-book-ghost"
+              @change="onChildrenReordered(group)"
+            >
+              <template #item="{ element: child }">
+                <div
+                  class="phone-book-content phone-book-sub"
+                  :class="{ 'phone-book-content--child': !hasSearch }"
+                >
+                  <DepartmentList
+                    :department-id="child.id"
+                    :search-value="matchesDepartment(child) ? '' : searchValue"
+                    :search-query="searchValue"
+                    :collapsed="isCollapsed(child)"
+                    :sort-mode="isDragMode"
+                    @update:collapsed="onCollapsedChange(child, $event)"
+                  />
+                </div>
+              </template>
+            </draggable>
           </div>
         </template>
       </draggable>
@@ -216,15 +239,51 @@ const toggleAll = () => {
   }
 };
 
-//Сортировка — обычный ref, синхронизируется из visibleDepartments через watch
-const orderedDepartments = ref<Department[]>([]);
+
+//Сортировка: родитель вместе со своими подотделами
+interface DepartmentGroup {
+  id: number;
+  parent: Department;
+  children: Department[];
+}
+
+const buildGroups = (list: Department[]): DepartmentGroup[] => {
+  const visibleIds = new Set(list.map(d => d.id));
+  const groups: DepartmentGroup[] = [];
+  const groupById = new Map<number, DepartmentGroup>();
+
+  for (const department of list) {
+    // Подотдел кладём под родителя, если родитель тоже на экране
+    if (department.parentId && visibleIds.has(department.parentId)) {
+      groupById.get(department.parentId)?.children.push(department);
+      continue;
+    }
+    // Иначе это отдел верхнего уровня или подотдел, найденный поиском без родителя
+    const group: DepartmentGroup = { id: department.id, parent: department, children: [] };
+    groups.push(group);
+    groupById.set(department.id, group);
+  }
+  return groups;
+};
+
+const departmentGroups = ref<DepartmentGroup[]>([]);
 
 watch(visibleDepartments, (list) => {
-  orderedDepartments.value = [...list];
+  departmentGroups.value = buildGroups(list);
 }, { immediate: true });
 
-const onDepartmentsReordered = () => {
-  departmentStore.updateDepartmentsOrder(orderedDepartments.value);
+const saveDepartmentsOrder = async (ids: number[]) => {
+  const saved = await departmentStore.reorderDepartments(ids);
+  // draggable уже переставил группы у себя; если не сохранилось- берём порядок из store
+  if (!saved) departmentGroups.value = buildGroups(visibleDepartments.value);
+};
+
+const onParentsReordered = () => {
+  saveDepartmentsOrder(departmentGroups.value.map(g => g.parent.id));
+};
+
+const onChildrenReordered = (group: DepartmentGroup) => {
+  saveDepartmentsOrder(group.children.map(c => c.id));
 };
 
 const toggleDragMode = () => {
@@ -236,16 +295,11 @@ const toggleDragMode = () => {
   isDragMode.value = true;
 };
 
-const resetDepartmentsOrder = () => {
-  departmentStore.resetDepartmentsOrder();
-  isDragMode.value = false;
-};
-
 // Выгрузка справочника
 const isExporting = ref(false);
 
 const exportPdf = async () => {
-  const sections: PhonebookSection[] = orderedDepartments.value.map(department => {
+  const sections: PhonebookSection[] = visibleDepartments.value.map(department => {
     const employees = employeesStore.filterEmployeesByDepartment(department.id);
     return {
       department,
@@ -372,7 +426,11 @@ onMounted(loadPhoneBook);
     }
   }
   .phone-book-ghost {
-    opacity: 0.5;
+    height: 0 !important;
+    overflow: hidden;
+    border-top: 2px solid $color-border;
+
+    > * { display: none; }
   }
   &-loader-text {
     font-size: 1rem;

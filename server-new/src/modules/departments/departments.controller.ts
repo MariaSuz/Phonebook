@@ -17,6 +17,7 @@ import { UpdateDepartmentDTO } from './dto/departments-update.dto';
 import { JwtAuthGuard } from '../../guards/auth.guard';
 import { AuditInterceptor } from '../audit/interceptors/audit.interceptor';
 import { AuditLog } from '../audit/decorators/audit-action.decorator';
+import { ReorderDTO } from '../../common/dto/reorder.dto';
 
 @Controller('departments')
 @UseInterceptors(AuditInterceptor)
@@ -36,6 +37,11 @@ export class DepartmentsController {
   @AuditLog({ entityType: 'department', action: 'CREATE' })
   create(@Body() data: CreateDepartmentDTO): Promise<CreateDepartmentDTO> {
     return this.departmentService.create(data);
+  }
+  @Put('order')
+  @UseGuards(JwtAuthGuard)
+  reorder(@Body() data: ReorderDTO) {
+    return this.departmentService.reorder(data.ids);
   }
   @Put(':id')
   @UseGuards(JwtAuthGuard)

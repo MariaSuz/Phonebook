@@ -30,8 +30,4 @@ export class CreateEmployeeDTO {
   @IsOptional()
   @IsString()
   email?: string;
-
-  @IsInt()
-  @IsOptional()
-  sortOrder?: number;
 }

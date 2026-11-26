@@ -17,6 +17,7 @@ import { UpdateEmployeeDTO } from './dto/employees-update.dto';
 import { JwtAuthGuard } from '../../guards/auth.guard';
 import { AuditInterceptor } from '../audit/interceptors/audit.interceptor';
 import { AuditLog } from '../audit/decorators/audit-action.decorator';
+import { ReorderDTO } from '../../common/dto/reorder.dto';
 
 @Controller('employees')
 @UseInterceptors(AuditInterceptor)
@@ -42,6 +43,11 @@ export class EmployeesController {
   @AuditLog({ entityType: 'employee', action: 'CREATE' })
   create(@Body() data: CreateEmployeeDTO) {
     return this.employeesService.create(data);
+  }
+  @Put('order')
+  @UseGuards(JwtAuthGuard)
+  reorder(@Body() data: ReorderDTO) {
+    return this.employeesService.reorder(data.ids);
   }
   @Put(':id')
   @UseGuards(JwtAuthGuard)

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -33,6 +34,16 @@ export class DepartmentsService {
     }
   }
 
+  // Следующий номер среди соседей одного уровня: новый отдел встаёт в конец
+  private async nextSortOrder(parentId: number | null) {
+    const { _max } = await this.prisma.departments.aggregate({
+      where: { parentId },
+      //_max это из Prisma
+      _max: { sortOrder: true },
+    });
+    return (_max.sortOrder ?? 0) + 1;
+  }
+
   async getAll() {
     return await this.prisma.departments.findMany({
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
@@ -60,7 +71,7 @@ export class DepartmentsService {
     return await this.prisma.departments.create({
       data: {
         name: data.name,
-        sortOrder: data.sortOrder ?? 999,
+        sortOrder: await this.nextSortOrder(parentId),
         parentId,
       },
     });
@@ -85,14 +96,47 @@ export class DepartmentsService {
     const parentId =
       data.parentId !== undefined ? data.parentId : department.parentId;
     if (parentId !== null) await this.assertParent(parentId, id);
+    const parentChanged = parentId !== department.parentId;
     return await this.prisma.departments.update({
       where: { id },
       data: {
         ...(data.name !== undefined && { name: data.name }),
-        ...(data.sortOrder !== undefined && { sortOrder: data.sortOrder }),
+        ...(parentChanged && { sortOrder: await this.nextSortOrder(parentId) }),
         ...(data.parentId !== undefined && { parentId: data.parentId }),
       },
     });
+  }
+
+  async reorder(ids: number[]) {
+    const items = await this.prisma.departments.findMany({
+      where: { id: { in: ids } },
+      select: { parentId: true },
+    });
+    if (items.length !== ids.length) {
+      throw new NotFoundException('Часть отделов не найдена');
+    }
+    const parentId = items[0].parentId;
+    if (items.some((d) => d.parentId !== parentId)) {
+      throw new BadRequestException(
+        'Переставлять можно только отделы одного уровня',
+      );
+    }
+    // Присылать нужно всю группу целиком, иначе номера разъедутся
+    const total = await this.prisma.departments.count({ where: { parentId } });
+    if (total !== ids.length) {
+      throw new ConflictException(
+        'Список отделов изменился, обновите страницу',
+      );
+    }
+    await this.prisma.$transaction(
+      ids.map((id, index) =>
+        this.prisma.departments.update({
+          where: { id },
+          data: { sortOrder: index + 1 },
+        }),
+      ),
+    );
+    return this.getAll();
   }
 
   async delete(id: number) {

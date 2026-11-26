@@ -7,11 +7,12 @@ export interface EmployeeCreateModel {
   cityPhone: string;
   mobilePhone: string;
   email: string;
-  sortOrder: number;
 }
 
 export interface Employee extends EmployeeCreateModel {
   id: number;
+  // Проставляет сервер, вручную не редактируется
+  sortOrder: number;
 }
 
 export type EmployeeUpdateModel = EmployeeCreateModel;

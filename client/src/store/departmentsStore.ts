@@ -9,23 +9,12 @@ import { computed, ref } from 'vue';
 import { useAlertStore } from './alertStore';
 import { getErrorMessage, showError } from '@/logic/utils/errorUtils';
 
-const ORDER_STORAGE_KEY = 'departmentOrder';
-
-const loadStoredOrder = (): number[] => {
-  try {
-    const raw = localStorage.getItem(ORDER_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-};
-
 export const useDepartmentStore = defineStore('departments', () => {
   const departments = ref<Department[]>([]);
   const loading = ref(false);
   const loadError = ref<unknown>(null);
   const alertStore = useAlertStore();
-  const customOrder = ref<number[]>(loadStoredOrder());
+  const reordering = ref(false);
 
   async function getDepartments() {
     loading.value = true;
@@ -87,16 +76,9 @@ export const useDepartmentStore = defineStore('departments', () => {
   const list = computed(() => departments.value);
 
   const orderedList = computed(() => {
-    const sorted = [...departments.value].sort((a, b) => {
-      const indexA = customOrder.value.indexOf(a.id);
-      const indexB = customOrder.value.indexOf(b.id);
-      if (indexA === -1 && indexB === -1) {
-        return a.sortOrder - b.sortOrder || a.name.localeCompare(b.name);
-      }
-      if (indexA === -1) return 1;
-      if (indexB === -1) return -1;
-      return indexA - indexB;
-    });
+    const sorted = [...departments.value].sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
+    );
 
     // Каждый подотдел ставим сразу после его родителя
     const parents = sorted.filter((d) => !d.parentId);
@@ -116,16 +98,29 @@ export const useDepartmentStore = defineStore('departments', () => {
   const hasChildren = (id: number) =>
     departments.value.some((d) => d.parentId === id);
 
-  function updateDepartmentsOrder(newOrder: Department[]) {
-    const ids = newOrder.map((department) => department.id);
-    const rest = customOrder.value.filter((id) => !ids.includes(id));
-    customOrder.value = [...ids, ...rest];
-    localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(customOrder.value));
-  }
-
-  function resetDepartmentsOrder() {
-    customOrder.value = [];
-    localStorage.removeItem(ORDER_STORAGE_KEY);
+  // Сортировка
+  async function reorderDepartments(ids: number[]) {
+    // Предыдущий запрос ещё не вернулся
+    if (reordering.value) return false;
+    reordering.value = true;
+    const previous = departments.value;
+    // Сразу показываем новый порядок, не дожидаясь ответа сервера
+    departments.value = departments.value.map((d) => {
+      const index = ids.indexOf(d.id);
+      return index === -1 ? d : { ...d, sortOrder: index + 1 };
+    });
+    try {
+      const response = await api.put('/departments/order', { ids });
+      departments.value = response.data;
+      return true;
+    } catch (error: any) {
+      // Сервер не принял: возвращаем как было
+      departments.value = previous;
+      alertStore.error(getErrorMessage(error));
+      return false;
+    } finally {
+      reordering.value = false;
+    }
   }
 
   return {
@@ -138,8 +133,8 @@ export const useDepartmentStore = defineStore('departments', () => {
     createDepartment,
     updateDepartment,
     deleteDepartment,
-    updateDepartmentsOrder,
-    resetDepartmentsOrder,
+    reorderDepartments,
+    reordering,
     loading,
     loadError,
   };

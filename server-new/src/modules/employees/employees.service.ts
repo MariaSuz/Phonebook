@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateEmployeeDTO } from './dto/employees-create.dto';
 import { UpdateEmployeeDTO } from './dto/employees-update.dto';
@@ -6,6 +6,14 @@ import { UpdateEmployeeDTO } from './dto/employees-update.dto';
 @Injectable()
 export class EmployeesService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private async nextSortOrder(departmentId: number) {
+    const { _max } = await this.prisma.employees.aggregate({
+      where: { departmentId },
+      _max: { sortOrder: true },
+    });
+    return (_max.sortOrder ?? 0) + 1;
+  }
 
   async getAll() {
     return await this.prisma.employees.findMany({
@@ -34,7 +42,7 @@ export class EmployeesService {
     return await this.prisma.employees.create({
       data: {
         ...data,
-        sortOrder: data.sortOrder ?? 999,
+        sortOrder: await this.nextSortOrder(data.departmentId),
       },
     });
   }
@@ -46,6 +54,12 @@ export class EmployeesService {
     if (!employee) {
       throw new NotFoundException('Сотрудник не найден');
     }
+    const movedToAnotherDepartment =
+      data.departmentId !== undefined &&
+      data.departmentId !== employee.departmentId;
+    const sortOrder = movedToAnotherDepartment
+      ? await this.nextSortOrder(data.departmentId!)
+      : undefined;
     return await this.prisma.employees.update({
       where: { id },
       data: {
@@ -63,9 +77,43 @@ export class EmployeesService {
         ...(data.departmentId !== undefined && {
           departmentId: data.departmentId,
         }),
-        ...(data.sortOrder !== undefined && { sortOrder: data.sortOrder }),
+        ...(sortOrder !== undefined && { sortOrder }),
       },
     });
+  }
+
+  async reorder(ids: number[]) {
+    const items = await this.prisma.employees.findMany({
+      where: { id: { in: ids } },
+      select: { departmentId: true },
+    });
+    if (items.length !== ids.length) {
+      throw new NotFoundException('Часть сотрудников не найдена');
+    }
+    const departmentId = items[0].departmentId;
+    if (
+      departmentId === null ||
+      items.some((e) => e.departmentId !== departmentId)
+    ) {
+      throw new BadRequestException(
+        'Переставлять можно только сотрудников одного отдела',
+      );
+    }
+    const total = await this.prisma.employees.count({
+      where: { departmentId },
+    });
+    if (total !== ids.length) {
+      throw new ConflictException('Состав отдела изменился, обновите страницу');
+    }
+    await this.prisma.$transaction(
+      ids.map((id, index) =>
+        this.prisma.employees.update({
+          where: { id },
+          data: { sortOrder: index + 1 },
+        }),
+      ),
+    );
+    return this.getByDepartment(departmentId);
   }
 
   async delete(id: number) {

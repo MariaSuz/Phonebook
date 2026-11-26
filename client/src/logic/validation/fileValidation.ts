@@ -29,7 +29,7 @@ export const fileRules = {
     required: helpers.withMessage('Выберите группу документов', required),
   },
   fileContent: {
-    required: helpers.withMessage('Обязателено для заполнения', required),
+    required: helpers.withMessage('Обязательно для заполнения', required),
     fileType: helpers.withMessage(
       'Неверный тип файла. Разрешены: PDF, JPG, PNG, TXT, Excel файлы, Word файлы',
       validFileType,

@@ -76,39 +76,6 @@
         </div>
       </VExpandTransition>
     </div>
-    <div class="department-form__row">
-      <TextField
-        v-model.number="department.sortOrder"
-        type="number"
-        :min="1"
-        :max="999"
-        label="Приоритет сортировки"
-        placeholder="999"
-        icon="mdi-sort-numeric-ascending"
-        :readonly="disabled"
-        :disabled="isLoading"
-        :error-messages="v.sortOrder.$errors.map((e: any) => e.$message)"
-        :error="v.sortOrder.$error"
-        @blur="v.sortOrder.$touch"
-      />
-      <p class="department-form__hint">
-        Чем меньше число, тем выше отдел в списке. По умолчанию 999.
-      </p>
-    </div>
-    <div
-      v-if="previewList.length"
-      class="department-form__preview"
-    >
-      <div class="department-form__preview-label">Сейчас в списке</div>
-      <div
-        v-for="item in previewList"
-        :key="item.id ?? 'current'"
-        class="department-form__preview-item"
-        :class="{ 'department-form__preview-item--current': item.isCurrent }"
-      >
-        {{ item.sortOrder }} · {{ item.name || '(без названия)' }}
-      </div>
-    </div>
   </BaseForm>
 </template>
 
@@ -136,14 +103,12 @@ const props = defineProps<DepartmentProps>();
 
 const createDepartment = (): DepartmentCreateModel => ({
   name: '',
-  sortOrder: 999,
   parentId: null,
 });
 const department = ref<DepartmentCreateModel>(
   props.data
     ? {
         name: props.data.name,
-        sortOrder: props.data.sortOrder,
         parentId: props.data.parentId ?? null,
       }
     : createDepartment(),
@@ -201,27 +166,6 @@ const structureLabel = computed(() => {
 const headerSubtitle = computed(() =>
   [employeeCountLabel.value, structureLabel.value].filter(Boolean).join(' · '),
 );
-
-const previewList = computed(() => {
-  // Сортировка действует среди соседей одного уровня
-  const others = store.list.filter(
-    d => d.id !== props.data?.id && (d.parentId ?? null) === (department.value.parentId ?? null),
-  );
-  const current = {
-    id: props.data?.id,
-    ...department.value,
-    sortOrder: department.value.sortOrder ?? 999,
-    isCurrent: true,
-  };
-  const merged = [
-    ...others.map(d => ({ ...d, isCurrent: false })),
-    current,
-  ];
-  merged.sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999) || a.name.localeCompare(b.name));
-  const index = merged.findIndex(item => item.isCurrent);
-  const start = Math.max(0, index - 1);
-  return merged.slice(start, start + 3);
-});
 
 const formTitle = computed(() => {
    switch (props.formType) {
@@ -317,49 +261,6 @@ const save = async () => {
 
   &__sub-field {
     padding: 12px 0 0 44px;
-  }
-
-  &__row {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-
-    :deep(.text-field) {
-      flex: 0 0 160px;
-    }
-  }
-
-  &__hint {
-    flex: 1;
-    margin: 0;
-    font-size: 0.85rem;
-    color: $color-secondary-text;
-  }
-
-  &__preview {
-    padding: 12px 16px;
-    background: $color-bg-muted;
-    border-radius: 4px;
-  }
-
-  &__preview-label {
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: $color-secondary-text;
-    margin-bottom: 8px;
-  }
-
-  &__preview-item {
-    font-size: 0.9rem;
-    color: $color-secondary-text;
-    padding: 2px 0;
-
-    &--current {
-      color: $color-primary-text;
-      font-weight: 700;
-    }
   }
 }
 </style>

@@ -32,8 +32,4 @@ export class UpdateEmployeeDTO {
   @IsOptional()
   @IsString()
   email?: string;
-
-  @IsInt()
-  @IsOptional()
-  sortOrder?: number;
 }

@@ -7,9 +7,5 @@ export class CreateDepartmentDTO {
 
   @IsOptional()
   @IsInt()
-  sortOrder?: number;
-
-  @IsOptional()
-  @IsInt()
   parentId?: number | null;
 }

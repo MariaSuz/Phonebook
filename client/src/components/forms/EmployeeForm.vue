@@ -11,7 +11,7 @@
     <template v-slot:header>
       <div class="employee-form__eyebrow">{{ formTitle }}</div>
       <h2 class="employee-form__title font-heading">
-        {{ employee.fullName || 'Новый пользователь' }}
+        {{ employee.fullName || 'Новый сотрудник' }}
       </h2>
       <div
         v-if="departmentName"
@@ -126,34 +126,6 @@
         @blur="v.email.$touch"
       />
     </div>
-    <div
-      v-if="formType !== FormTypes.SHOW"
-      class="employee-form__section"
-    >
-      <div class="employee-form__section-header">
-        <span class="employee-form__section-title">Отображение</span>
-        <span class="employee-form__section-rule" />
-      </div>
-      <div class="employee-form__row employee-form__row--sort">
-        <TextField
-          v-model.number="employee.sortOrder"
-          type="number"
-          :min="1"
-          :max="999"
-          label="Приоритет сортировки"
-          placeholder="999"
-          icon="mdi-sort-numeric-ascending"
-          :readonly="disabled"
-          :disabled="isLoading"
-          :error-messages="v.sortOrder.$errors.map((e: any) => e.$message)"
-          :error="v.sortOrder.$error"
-          @blur="v.sortOrder.$touch"
-        />
-        <p class="employee-form__hint">
-          Чем меньше число, тем выше сотрудник в списке отдела. По умолчанию 999.
-        </p>
-      </div>
-    </div>
   </BaseForm>
 </template>
 
@@ -192,7 +164,6 @@ const createEmployee = (): EmployeeCreateModel => ({
   mobilePhone: '',
   email: '',
   departmentId: props.departmentId as number,
-  sortOrder: 999,
 });
 const employee = ref<EmployeeCreateModel>(props.data ? { ...props.data } : createEmployee());
 const v = useVuelidate(employeeRules, employee);
@@ -206,11 +177,11 @@ const departmentName = computed(() => {
 const formTitle = computed(() => {
   switch (props.formType) {
     case FormTypes.EDIT:
-      return 'Редактирование пользователя';
+      return 'Редактирование сотрудника';
     case FormTypes.ADD:
-      return 'Добавление пользователя';
+      return 'Добавление сотрудника';
     default:
-      return 'Просмотр пользователя';
+      return 'Просмотр сотрудника';
   };
 });
 
@@ -286,16 +257,6 @@ const save = async () => {
       flex: 1;
       min-width: 0;
     }
-
-    &--sort {
-      align-items: center;
-    }
-  }
-
-  &__hint {
-    margin: 0;
-    font-size: 0.85rem;
-    color: $color-secondary-text;
   }
 }
 </style>

@@ -1,5 +1,6 @@
 <template>
   <VDataTable
+    ref="tableRef"
     :key="tableKey"
     :items="items"
     :headers="headers"
@@ -9,7 +10,10 @@
     :hide-default-footer="hideDefaultFooter"
     :show-expand="showExpand"
     :item-value="itemValue"
+    :row-props="rowProps"
+    :disable-sort="reorderable"
     class="app-data-table"
+    :class="{ 'app-data-table--reorderable': reorderable }"
   >
     <template
       v-for="field in highlightableFields"
@@ -64,6 +68,8 @@
 </template>
 
 <script setup lang="ts">
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import Sortable from 'sortablejs';
 import ActionButtons from '@/components/buttons/ActionButtons.vue';
 import ButtonComponent from '@/components/buttons/ButtonComponent.vue';
 
@@ -84,9 +90,11 @@ interface TableProps {
   noDataButtonTitle?: string;
   showExpand?: boolean;
   itemValue?: string;
+  // Можно ли перетаскивать строки
+  reorderable?: boolean;
 }
 
-withDefaults(defineProps<TableProps>(), {
+const props = withDefaults(defineProps<TableProps>(), {
   tableKey: undefined,
   itemsPerPage: -1,
   hideDefaultFooter: false,
@@ -96,13 +104,56 @@ withDefaults(defineProps<TableProps>(), {
   canEdit: false,
   canDelete: false,
   showExpand: false,
+  reorderable: false,
 });
 const emit = defineEmits<{
   (e: 'view', item: any): void;
   (e: 'edit', item: any): void;
   (e: 'delete', item: any): void;
   (e: 'no-data-action'): void;
+  (e: 'reorder', ids: number[]): void;
 }>();
+
+// id в каждой строке: по нему после перетаскивания читаем новый порядок
+const rowProps = ({ item }: { item: any }) => ({
+  'data-id': item[props.itemValue ?? 'id'],
+});
+
+// Перетаскивание строк
+const tableRef = ref<{ $el: HTMLElement } | null>(null);
+let sortable: Sortable | null = null;
+
+const destroySortable = () => {
+  sortable?.destroy();
+  sortable = null;
+};
+
+const initSortable = async () => {
+  destroySortable();
+  if (!props.reorderable) return;
+  await nextTick();
+  const tbody = tableRef.value?.$el.querySelector('tbody');
+  if (!tbody) return;
+
+  sortable = Sortable.create(tbody, {
+    animation: 200,
+    draggable: 'tr[data-id]',
+    ghostClass: 'app-data-table-ghost',
+    onEnd: ({ from, item, oldIndex, newIndex }) => {
+      if (oldIndex === undefined || newIndex === undefined || oldIndex === newIndex) return;
+      const ids = Array.from(from.querySelectorAll<HTMLElement>('tr[data-id]'))
+        .map(tr => Number(tr.dataset.id));
+      // Строки рисует Vue: возвращаем DOM как было, новый порядок придёт через данные
+      from.insertBefore(item, from.children[oldIndex < newIndex ? oldIndex : oldIndex + 1] ?? null);
+      emit('reorder', ids);
+    },
+  });
+};
+
+onMounted(initSortable);
+watch(() => props.reorderable, initSortable);
+watch(() => props.tableKey, initSortable);
+onBeforeUnmount(destroySortable);
 </script>
 
 <style scoped lang="scss">
@@ -133,6 +184,21 @@ const emit = defineEmits<{
   :deep(.v-data-table-footer) {
     background: rgb(var(--v-theme-surface));
     border-top: 1px solid $color-line;
+  }
+
+  &--reorderable :deep(tbody tr[data-id]) {
+    cursor: grab;
+  }
+
+  :deep(.app-data-table-ghost) {
+    td {
+      height: 0 !important;
+      padding: 0 !important;
+      font-size: 0;
+      border-bottom: 2px solid $color-border !important;
+
+      > * { display: none; }
+    }
   }
 }
 </style>

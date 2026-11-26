@@ -19,10 +19,15 @@ export const useEmployeesStore = defineStore('employee', () => {
   const allLoading = ref(false);
   const loadError = ref<unknown>(null);
   const alertStore = useAlertStore();
+  const reordering = ref(false);
 
   const list = computed(() => employees.value);
+  const byOrder = (a: Employee, b: Employee) =>
+    a.sortOrder - b.sortOrder || a.fullName.localeCompare(b.fullName);
   function filterEmployeesByDepartment(departmentId: number) {
-    return employees.value.filter((emp) => emp.departmentId === departmentId);
+    return employees.value
+      .filter((emp) => emp.departmentId === departmentId)
+      .sort(byOrder);
   }
 
   async function getEmployees({ silent = false } = {}) {
@@ -108,6 +113,30 @@ export const useEmployeesStore = defineStore('employee', () => {
     }
   }
 
+  async function reorderEmployees(departmentId: number, ids: number[]) {
+    if (reordering.value) return false;
+    reordering.value = true;
+    const previous = employees.value;
+    employees.value = employees.value.map((e) => {
+      const index = ids.indexOf(e.id);
+      return index === -1 ? e : { ...e, sortOrder: index + 1 };
+    });
+    try {
+      const response = await api.put('/employees/order', { ids });
+      employees.value = [
+        ...employees.value.filter((e) => e.departmentId !== departmentId),
+        ...response.data,
+      ];
+      return true;
+    } catch (error: any) {
+      employees.value = previous;
+      alertStore.error(getErrorMessage(error));
+      return false;
+    } finally {
+      reordering.value = false;
+    }
+  }
+
   return {
     list,
     employees,
@@ -123,5 +152,7 @@ export const useEmployeesStore = defineStore('employee', () => {
     allLoading,
     loadError,
     filterEmployeesByDepartment,
+    reorderEmployees,
+    reordering,
   };
 });
