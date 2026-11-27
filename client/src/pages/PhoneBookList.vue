@@ -12,15 +12,26 @@
           label="Режим поиска"
           :disabled="isDragMode"
         />
-        <ButtonComponent
+        <div
           v-if="authenticationUser"
-          :disabled="isDragMode"
-          prepend-icon="mdi-plus"
-          title="Добавить подразделение"
-          buttonType="save"
-          class="phone-book-add-department"
-          @click="addDepartment"
-        />
+          class="phone-book-search-actions"
+        >
+          <ButtonComponent
+            prepend-icon="mdi-sort"
+            title="Изменить порядок"
+            :active="isDragMode"
+            :chip="isDragMode ? 'ВКЛ' : undefined"
+            buttonType="cancel"
+            @click="toggleDragMode"
+          />
+          <ButtonComponent
+            :disabled="isDragMode"
+            prepend-icon="mdi-plus"
+            title="Добавить подразделение"
+            buttonType="save"
+            @click="addDepartment"
+          />
+        </div>
       </div>
       <div class="phone-book-search-row">
         <SearchInput
@@ -28,15 +39,6 @@
           :label="searchMode === 'departments' ? 'Поиск по названию отдела' : 'Поиск по сотрудникам и отделам'"
           clearable
           :disabled="isDragMode"
-        />
-        <ButtonComponent
-          v-if="authenticationUser"
-          prepend-icon="mdi-sort"
-          title="Изменить порядок"
-          :active="isDragMode"
-          :chip="isDragMode ? 'ВКЛ' : undefined"
-          buttonType="cancel"
-          @click="toggleDragMode"
         />
         <ButtonComponent
           :prepend-icon="allCollapsed ? 'mdi-unfold-more-horizontal' : 'mdi-unfold-less-horizontal'"
@@ -100,7 +102,7 @@
             <div class="phone-book-content phone-book-parent">
               <DepartmentList
                 :department-id="group.parent.id"
-                :search-value="matchesDepartment(group.parent) ? '' : searchValue"
+                :search-value="employeeSearchValue(group.parent)"
                 :search-query="searchValue"
                 :collapsed="isCollapsed(group.parent)"
                 :sort-mode="isDragMode"
@@ -125,7 +127,7 @@
                 >
                   <DepartmentList
                     :department-id="child.id"
-                    :search-value="matchesDepartment(child) ? '' : searchValue"
+                    :search-value="employeeSearchValue(child)"
                     :search-query="searchValue"
                     :collapsed="isCollapsed(child)"
                     :sort-mode="isDragMode"
@@ -159,6 +161,7 @@ import DepartmentList from './DepartmentList.vue';
 import { useEmployeesStore } from '@/store/employeesStore';
 import type { Department } from '@/logic/types/forms/DepartmentFormModel';
 import { useDepartmentCollapse } from '@/logic/composables/useDepartmentCollapse';
+import { useRestoreScrollAfterSearch } from '@/logic/composables/useRestoreScrollAfterSearch';
 import { buildGroups, type DepartmentGroup } from '@/logic/utils/departmentGroups';
 import { useAuthStore } from '@/store/authStore';
 import { useAlertStore } from '@/store/alertStore';
@@ -166,6 +169,7 @@ import {
   matchesDepartment as matchesDepartmentName,
   matchesEmployee,
   normalizeSearch,
+  shouldFilterDepartmentEmployees,
 } from '@/logic/utils/phonebookSearch';
 import { exportPhonebookPdf, type PhonebookSection } from '@/logic/export/phonebookPdf';
 import FormModal from '@/components/modals/FormModal.vue';
@@ -197,6 +201,9 @@ const isDepartmentSearch = computed(() => hasSearch.value && searchMode.value ==
 //Поиск
 const matchesDepartment = (department: Department) =>
   matchesDepartmentName(department, searchTerm.value);
+
+const employeeSearchValue = (department: Department) =>
+  shouldFilterDepartmentEmployees(department, searchTerm.value) ? searchValue.value : '';
 
 const visibleDepartments = computed(() => {
   if (!hasSearch.value) return departmentStore.orderedList;
@@ -255,7 +262,7 @@ const exportPdf = async () => {
     const employees = employeesStore.filterEmployeesByDepartment(department.id);
     return {
       department,
-      employees: hasSearch.value && !matchesDepartment(department)
+      employees: employeeSearchValue(department)
         ? employees.filter(employee => matchesEmployee(employee, searchTerm.value))
         : employees,
     };
@@ -295,22 +302,7 @@ const loadPhoneBook = async () => {
   }
 };
 
-//вернуться на место до поиска
-let scrollBeforeSearch: number | null = null;
-
-watch(hasSearch, (searching) => {
-  if (searching) {
-    scrollBeforeSearch = window.scrollY;
-  }
-}, { flush: 'sync' });
-
-watch(hasSearch, (searching) => {
-  if (searching || scrollBeforeSearch === null) return;
-
-  window.scrollTo({ top: scrollBeforeSearch, behavior: 'instant' });
-  scrollBeforeSearch = null;
-}, { flush: 'post' });
-
+useRestoreScrollAfterSearch(hasSearch);
 onMounted(loadPhoneBook);
 </script>
 
@@ -325,10 +317,6 @@ onMounted(loadPhoneBook);
     margin: 0;
   }
 
-  &-add-department {
-    margin-inline-start: auto;
-  }
-
   &-search {
     position: sticky;
     top: var(--v-layout-top, 0px);
@@ -338,6 +326,13 @@ onMounted(loadPhoneBook);
     gap: 12px;
     padding: 20px 0;
     border-radius: 4px;
+
+    &-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-inline-start: auto;
+    }
 
     &-row {
       display: flex;

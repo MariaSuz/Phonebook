@@ -6,6 +6,9 @@ export const normalizeSearch = (value: string) => value.trim().toLowerCase();
 export const matchesDepartment = (department: Department, term: string) =>
   !!term && department.name.toLowerCase().includes(term);
 
+export const shouldFilterDepartmentEmployees = (department: Department, term: string) =>
+  term.length > 0 && !matchesDepartment(department, term);
+
 export const matchesEmployee = (employee: Employee, term: string) => {
   const fields = [
     employee.cabinet,
