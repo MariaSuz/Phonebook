@@ -1,11 +1,34 @@
 <template>
   <div class="phone-book">
-    <div class="phone-book-header">
-      <h1 class="phone-book-header-title font-heading">Телефонный справочник</h1>
-      <div
-        v-if="!loadError"
-        class="phone-book-header-actions"
-      >
+    <h1 class="phone-book-header-title font-heading">Телефонный справочник</h1>
+    <div
+      v-if="!loadError"
+      class="phone-book-search"
+    >
+      <div class="phone-book-search-row">
+        <ButtonToggle
+          v-model="searchMode"
+          :options="searchModes"
+          label="Режим поиска"
+          :disabled="isDragMode"
+        />
+        <ButtonComponent
+          v-if="authenticationUser"
+          :disabled="isDragMode"
+          prepend-icon="mdi-plus"
+          title="Добавить подразделение"
+          buttonType="save"
+          class="phone-book-add-department"
+          @click="addDepartment"
+        />
+      </div>
+      <div class="phone-book-search-row">
+        <SearchInput
+          v-model="searchValue"
+          :label="searchMode === 'departments' ? 'Поиск по названию отдела' : 'Поиск по сотрудникам и отделам'"
+          clearable
+          :disabled="isDragMode"
+        />
         <ButtonComponent
           v-if="authenticationUser"
           prepend-icon="mdi-sort"
@@ -16,40 +39,21 @@
           @click="toggleDragMode"
         />
         <ButtonComponent
-          v-if="authenticationUser"
-          :disabled="isDragMode"
-          prepend-icon="mdi-plus"
-          title="Добавить подразделение"
+          :prepend-icon="allCollapsed ? 'mdi-unfold-more-horizontal' : 'mdi-unfold-less-horizontal'"
+          :title="allCollapsed ? 'Развернуть все' : 'Свернуть все'"
           buttonType="save"
-          @click="addDepartment"
+          :disabled="isDragMode"
+          @click="toggleAll"
+        />
+        <ButtonComponent
+          prepend-icon="mdi-file-download-outline"
+          title="Выгрузить в PDF"
+          buttonType="cancel"
+          :loading="isExporting"
+          :disabled="isDragMode || isExporting || !visibleDepartments.length"
+          @click="exportPdf"
         />
       </div>
-    </div>
-    <div
-      v-if="!loadError"
-      class="phone-book-search"
-    >
-      <SearchInput
-        v-model="searchValue"
-        label="Поиск по сотрудникам и отделам"
-        clearable
-        :disabled="isDragMode"
-      />
-      <ButtonComponent
-        :prepend-icon="allCollapsed ? 'mdi-unfold-more-horizontal' : 'mdi-unfold-less-horizontal'"
-        :title="allCollapsed ? 'Развернуть все' : 'Свернуть все'"
-        buttonType="save"
-        :disabled="isDragMode"
-        @click="toggleAll"
-      />
-      <ButtonComponent
-        prepend-icon="mdi-file-download-outline"
-        title="Выгрузить в PDF"
-        buttonType="cancel"
-        :loading="isExporting"
-        :disabled="isDragMode || isExporting || !visibleDepartments.length"
-        @click="exportPdf"
-      />
     </div>
     <div
       v-if="isDragMode && !loadError"
@@ -75,6 +79,11 @@
       v-else
       class="phone-book-list"
     >
+      <div role="status">
+        <p v-if="hasSearch && !visibleDepartments.length" class="phone-book-not-found">
+          {{ isDepartmentSearch ? 'Отделы не найдены' : 'Сотрудники или отделы не найдены' }}
+        </p>
+      </div>
       <draggable
         v-model="departmentGroups"
         item-key="id"
@@ -129,12 +138,6 @@
         </template>
       </draggable>
     </div>
-    <div
-      v-if="!visibleDepartments.length && searchValue"
-      class="phone-book-not-found"
-    >
-      {{ 'Сотрудники или отделы не найдены' }}
-    </div>
     <FormModal
       v-model="isShowModalAddDepartment"
       :form-component="DepartmentForm"
@@ -149,11 +152,14 @@
 import SearchInput from '@/components/inputs/SearchInput.vue';
 import draggable from 'vuedraggable';
 import ButtonComponent from '@/components/buttons/ButtonComponent.vue'
+import ButtonToggle from '@/components/buttons/ButtonToggle.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useDepartmentStore } from '@/store/departmentsStore';
 import DepartmentList from './DepartmentList.vue';
 import { useEmployeesStore } from '@/store/employeesStore';
 import type { Department } from '@/logic/types/forms/DepartmentFormModel';
+import { useDepartmentCollapse } from '@/logic/composables/useDepartmentCollapse';
+import { buildGroups, type DepartmentGroup } from '@/logic/utils/departmentGroups';
 import { useAuthStore } from '@/store/authStore';
 import { useAlertStore } from '@/store/alertStore';
 import {
@@ -168,104 +174,50 @@ import DepartmentForm from '@/components/forms/DepartmentForm.vue';
 import PhoneBookSkeleton from '@/components/PhoneBookSkeleton.vue';
 import ErrorState from '@/components/widgets/ErrorState.vue';
 
+const searchModes = [
+  { value: 'general', label: 'Общий поиск' },
+  { value: 'departments', label: 'Только отделы' },
+] as const;
+
 const searchValue = ref('');
+const searchMode = ref<(typeof searchModes)[number]['value']>('general');
 const isDragMode = ref(false);
 const departmentStore = useDepartmentStore();
 const employeesStore = useEmployeesStore();
 const authStore = useAuthStore();
 const alertStore = useAlertStore();
-const collapsedDepartments = ref<Record<number, boolean>>({});
 const isShowModalAddDepartment = ref(false);
 
 const authenticationUser = computed(() => authStore.isAuthenticated);
 
-const searchTerm = computed(() => normalizeSearch(searchValue.value));
+const searchTerm = computed(() => normalizeSearch(searchValue.value ?? ''));
 const hasSearch = computed(() => searchTerm.value.length > 0);
+const isDepartmentSearch = computed(() => hasSearch.value && searchMode.value === 'departments');
 
 //Поиск
 const matchesDepartment = (department: Department) =>
   matchesDepartmentName(department, searchTerm.value);
 
 const visibleDepartments = computed(() => {
-  return departmentStore.orderedList.filter(department => {
-    const employees = employeesStore.filterEmployeesByDepartment(department.id) || [];
-    if (!hasSearch.value) return true;
+  if (!hasSearch.value) return departmentStore.orderedList;
 
-    return (
-      matchesDepartment(department) ||
-      employees.some(employee => matchesEmployee(employee, searchTerm.value))
-    );
+  return departmentStore.orderedList.filter(department => {
+    if (matchesDepartment(department)) return true;
+    if (isDepartmentSearch.value) return false;
+
+    return employeesStore.filterEmployeesByDepartment(department.id)
+      .some(employee => matchesEmployee(employee, searchTerm.value));
   });
 });
 
-//Сворачивание
-const isCollapsed = (department: Department) =>
-  collapsedDepartments.value[department.id] ?? false;
-
-const setAllCollapsed = (value: boolean) => {
-  const updated: Record<number, boolean> = {};
-  for (const department of visibleDepartments.value) {
-    updated[department.id] = value;
-  }
-  collapsedDepartments.value = updated;
-};
-
-// Сворачивание отдела один раз сворачивает и его подотделы.
-// Состояние подотделов остаётся независимым, поэтому их можно развернуть при свёрнутом родителе.
-const onCollapsedChange = (department: Department, value: boolean) => {
-  collapsedDepartments.value[department.id] = value;
-  if (!value) return;
-
-  for (const child of departmentStore.orderedList) {
-    if (child.parentId === department.id) {
-      collapsedDepartments.value[child.id] = true;
-    }
-  }
-};
-
-const collapseAll = () => setAllCollapsed(true);
-const expandAll = () => setAllCollapsed(false);
-
-const allCollapsed = computed(() =>
-  visibleDepartments.value.length > 0 &&
-  visibleDepartments.value.every(department => isCollapsed(department))
+const { isCollapsed, onCollapsedChange, allCollapsed, toggleAll } = useDepartmentCollapse(
+  computed(() => departmentStore.orderedList),
+  visibleDepartments,
+  isDepartmentSearch,
+  searchTerm,
 );
 
-const toggleAll = () => {
-  if (allCollapsed.value) {
-    expandAll();
-  } else {
-    collapseAll();
-  }
-};
-
-
 //Сортировка: родитель вместе со своими подотделами
-interface DepartmentGroup {
-  id: number;
-  parent: Department;
-  children: Department[];
-}
-
-const buildGroups = (list: Department[]): DepartmentGroup[] => {
-  const visibleIds = new Set(list.map(d => d.id));
-  const groups: DepartmentGroup[] = [];
-  const groupById = new Map<number, DepartmentGroup>();
-
-  for (const department of list) {
-    // Подотдел кладём под родителя, если родитель тоже на экране
-    if (department.parentId && visibleIds.has(department.parentId)) {
-      groupById.get(department.parentId)?.children.push(department);
-      continue;
-    }
-    // Иначе это отдел верхнего уровня или подотдел, найденный поиском без родителя
-    const group: DepartmentGroup = { id: department.id, parent: department, children: [] };
-    groups.push(group);
-    groupById.set(department.id, group);
-  }
-  return groups;
-};
-
 const departmentGroups = ref<DepartmentGroup[]>([]);
 
 watch(visibleDepartments, (list) => {
@@ -311,7 +263,7 @@ const exportPdf = async () => {
 
   isExporting.value = true;
   try {
-    await exportPhonebookPdf(sections, searchValue.value.trim());
+    await exportPhonebookPdf(sections, searchValue.value?.trim() ?? '');
   } catch (error) {
     console.error('Ошибка при выгрузке PDF:', error);
     alertStore.error('Не удалось сформировать PDF');
@@ -343,6 +295,22 @@ const loadPhoneBook = async () => {
   }
 };
 
+//вернуться на место до поиска
+let scrollBeforeSearch: number | null = null;
+
+watch(hasSearch, (searching) => {
+  if (searching) {
+    scrollBeforeSearch = window.scrollY;
+  }
+}, { flush: 'sync' });
+
+watch(hasSearch, (searching) => {
+  if (searching || scrollBeforeSearch === null) return;
+
+  window.scrollTo({ top: scrollBeforeSearch, behavior: 'instant' });
+  scrollBeforeSearch = null;
+}, { flush: 'post' });
+
 onMounted(loadPhoneBook);
 </script>
 
@@ -350,20 +318,6 @@ onMounted(loadPhoneBook);
 @import '@/styles/colors';
 
 .phone-book {
-  &-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-
-    &-actions {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-shrink: 0;
-    }
-  }
-
   &-header-title {
     font-size: 1.5rem;
     font-weight: 700;
@@ -371,12 +325,30 @@ onMounted(loadPhoneBook);
     margin: 0;
   }
 
+  &-add-department {
+    margin-inline-start: auto;
+  }
+
   &-search {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    position: sticky;
+    top: var(--v-layout-top, 0px);
+    z-index: 10;
+    background-color: rgb(var(--v-theme-background));
+    display: grid;
+    gap: 12px;
     padding: 20px 0;
     border-radius: 4px;
+
+    &-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+
+      .search-input {
+        flex-basis: 240px;
+      }
+    }
   }
 
   &-drag-hint {
