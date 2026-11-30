@@ -43,8 +43,7 @@
         <ButtonComponent
           :prepend-icon="allCollapsed ? 'mdi-unfold-more-horizontal' : 'mdi-unfold-less-horizontal'"
           :title="allCollapsed ? 'Развернуть все' : 'Свернуть все'"
-          buttonType="save"
-          :disabled="isDragMode"
+          buttonType="cancel"
           @click="toggleAll"
         />
         <ButtonComponent

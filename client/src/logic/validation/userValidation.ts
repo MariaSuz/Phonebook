@@ -29,3 +29,10 @@ export const userRules = {
     ),
   },
 };
+
+export const changePasswordRules = {
+  currentPassword: {
+    required: helpers.withMessage('Введите текущий пароль', (value: string | null) => !!value),
+  },
+  password: userRules.password,
+};

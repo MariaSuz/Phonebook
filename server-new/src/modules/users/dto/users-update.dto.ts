@@ -1,12 +1,19 @@
-import { IsInt, IsOptional, IsString } from 'class-validator';
+import {
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  ValidateIf,
+} from 'class-validator';
 
 export class UpdateUserDTO {
   @IsOptional()
   @IsString()
   userName?: string;
 
-  @IsOptional()
+  @ValidateIf((_, password) => password !== undefined)
   @IsString()
+  @IsNotEmpty()
   password?: string;
 
   @IsOptional()

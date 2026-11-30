@@ -52,6 +52,7 @@ const model = defineModel<Value>({ required: true });
     }
 
   .v-btn--active {
+    --v-activated-opacity: 0;
     background: rgb(var(--v-theme-primary));
     color: rgb(var(--v-theme-on-primary));
   }

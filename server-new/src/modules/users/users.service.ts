@@ -1,9 +1,16 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ViewUserDTO } from './dto/user-view.dto';
 import { UserViewMapper } from '../../mappers/user.mapper';
 import { UpdateUserDTO } from './dto/users-update.dto';
 import { CreateUserDTO } from './dto/user-create.dto';
+import { ChangePasswordDTO } from './dto/change-password.dto';
 import { HashService } from '../../common/utils/hash.service';
 import { Prisma } from '@prisma/client';
 import { AuthUser } from '../auth/interfaces/auth-user.interface';
@@ -27,6 +34,33 @@ export class UsersService {
     const user = await this.prisma.users.findUnique({ where: { id } });
     if (!user) throw new NotFoundException('Пользователь не найден');
     return this.mapper.mapOne(user);
+  }
+
+  async changePassword(id: number, data: ChangePasswordDTO): Promise<void> {
+    const user = await this.prisma.users.findUnique({
+      where: { id },
+      select: { password: true },
+    });
+    if (!user) throw new NotFoundException('Пользователь не найден');
+
+    const matches = await this.hashService.compare(
+      data.currentPassword,
+      user.password,
+    );
+    if (!matches) {
+      throw new BadRequestException('Текущий пароль неверен');
+    }
+
+    const password = await this.hashService.hash(data.newPassword);
+    const { count } = await this.prisma.users.updateMany({
+      where: { id, password: user.password },
+      data: { password },
+    });
+    if (!count) {
+      throw new ConflictException(
+        'Пароль уже был изменён. Введите текущий пароль и повторите попытку.',
+      );
+    }
   }
 
   async update(

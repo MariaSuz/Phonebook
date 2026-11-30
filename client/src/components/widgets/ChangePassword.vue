@@ -13,27 +13,34 @@
     </div>
     <div class="change-password__content">
       <TextField
-        v-model="authForm.password"
-        label="Новый пароль"
-        placeholder="Введите пароль"
+        v-model="authForm.currentPassword"
+        label="Текущий пароль"
+        placeholder="Введите текущий пароль"
         icon="mdi-lock"
         type="password"
-        hide-details
+        autocomplete="current-password"
+        hide-details="auto"
         :disabled="isSubmitting"
+        :error="!!currentPasswordError || v.currentPassword.$error"
+        :error-messages="currentPasswordErrors"
+        @update:model-value="currentPasswordError = ''"
+        @blur="v.currentPassword.$touch"
+        @keydown.enter="sendChangePasswordForm"
+      />
+      <TextField
+        v-model="authForm.password"
+        label="Новый пароль"
+        placeholder="Введите новый пароль"
+        icon="mdi-lock"
+        type="password"
+        autocomplete="new-password"
+        hide-details="auto"
+        :disabled="isSubmitting"
+        :error-messages="v.password.$errors.map(error => error.$message)"
         :error="v.password.$error"
         @blur="v.password.$touch"
         @keydown.enter="sendChangePasswordForm"
       />
-      <div
-        v-if="v.password.$error"
-        class="change-password__error"
-      >
-        <VIcon
-          icon="mdi-alert-circle-outline"
-          size="14"
-        />
-        {{ v.password.$errors[0]?.$message }}
-      </div>
       <div
         v-if="isSubmitting"
         class="change-password__status"
@@ -75,7 +82,7 @@
         <ButtonComponent
           :title="isSubmitting ? 'Сохранение...' : 'Сохранить'"
           :loading="isSubmitting"
-          :disabled="!authForm.password || isSubmitting"
+          :disabled="!authForm.currentPassword || !authForm.password || isSubmitting"
           buttonType="save"
           @click="sendChangePasswordForm"
         />
@@ -85,17 +92,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useVuelidate } from '@vuelidate/core';
 import Modal from '@/components/modals/Modal.vue';
 import TextField from '@/components/inputs/TextField.vue';
 import ButtonComponent from '@/components/buttons/ButtonComponent.vue';
-import { userRules } from '@/logic/validation/userValidation';
+import { changePasswordRules } from '@/logic/validation/userValidation';
 import { useAuthStore } from '@/store/authStore';
 import { getRoleName } from '@/logic/constants/roles';
 import { useAlertStore } from '@/store/alertStore';
-import { getErrorMessage } from '@/logic/utils/errorUtils';
-import { api } from '@/api/api';
 
 interface ChangePasswordEmits {
   (e: 'save'): void;
@@ -108,15 +113,20 @@ const show = defineModel<boolean>({ required: true });
 const authStore = useAuthStore();
 const alertStore = useAlertStore();
 
-const authForm = ref({ password: '' });
+const authForm = ref({ currentPassword: '', password: '' });
+const currentPasswordError = ref('');
 const isSubmitting = ref(false);
-const v = useVuelidate({ password: userRules.password }, authForm);
+const v = useVuelidate(changePasswordRules, authForm);
+
+const currentPasswordErrors = computed(() =>
+  currentPasswordError.value ? [currentPasswordError.value] : v.value.currentPassword.$errors.map(error => error.$message),
+);
 
 const roleName = computed(() => getRoleName(authStore.authUser?.roleId));
 
 const userLabel = computed(() => [authStore.authUser?.userName, roleName.value].filter(Boolean).join(' · '));
 
-const isDirty = computed(() => authForm.value.password.length > 0);
+const isDirty = computed(() => !!authForm.value.password);
 
 const passwordRules = computed(() => [
   {
@@ -141,39 +151,46 @@ const ruleIcon = (valid: boolean | null) => {
   return valid ? 'mdi-check' : 'mdi-close';
 };
 
-const resetForm = () => {
-  authForm.value.password = '';
+watch(show, (visible) => {
+  if (visible) return;
+  authForm.value = { currentPassword: '', password: '' };
+  currentPasswordError.value = '';
   v.value.$reset();
-};
+});
 
 const close = () => {
   if (isSubmitting.value) return;
   show.value = false;
-  resetForm();
   emits('cancel');
 };
 
 const sendChangePasswordForm = async () => {
   if (isSubmitting.value) return;
   alertStore.clear();
-  const isValid = await v.value.$validate();
-  if (!isValid) {
-    v.value.$touch();
-    return;
-  }
+  currentPasswordError.value = '';
   isSubmitting.value = true;
   try {
-    await api.put(`/users/${authStore.authUser?.id}`, { password: authForm.value.password });
-  } catch (error) {
-    alertStore.error(getErrorMessage(error));
-    return;
+    if (!(await v.value.$validate())) return;
+
+    const result = await authStore.changePassword({
+      currentPassword: authForm.value.currentPassword,
+      newPassword: authForm.value.password,
+    });
+
+    if (!result.success) {
+      if (result.invalidCurrentPassword) {
+        currentPasswordError.value = result.error;
+      } else {
+        alertStore.error(result.error);
+      }
+      return;
+    }
   } finally {
     isSubmitting.value = false;
   }
 
   alertStore.success('Пароль изменён');
   show.value = false;
-  resetForm();
   emits('save');
 };
 </script>
@@ -215,15 +232,6 @@ const sendChangePasswordForm = async () => {
     display: flex;
     flex-direction: column;
     gap: 12px;
-  }
-
-  &__error {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.8rem;
-    color: rgb(var(--v-theme-error));
-    margin-top: -4px;
   }
 
   &__status {

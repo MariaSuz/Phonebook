@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { api } from '@/api/api';
 import router from '@/router';
 import { computed, ref } from 'vue';
+import { isAxiosError } from 'axios';
 import { getErrorMessage } from '@/logic/utils/errorUtils';
 import { isTokenExpired } from '@/logic/utils/tokenUtils';
 import {
@@ -21,6 +22,10 @@ interface AuthResponse {
   roleId: number;
   token: string;
 }
+
+type ChangePasswordResult =
+  | { success: true }
+  | { success: false; error: string; invalidCurrentPassword: boolean };
 
 export const useAuthStore = defineStore('auth', () => {
   const loading = ref(false);
@@ -64,6 +69,26 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  async function changePassword(credentials: {
+    currentPassword: string;
+    newPassword: string;
+  }): Promise<ChangePasswordResult> {
+    try {
+      await api.patch('/users/me/password', credentials);
+      return { success: true };
+    } catch (error) {
+      const errorMessage = getErrorMessage(error);
+      return {
+        success: false,
+        error: errorMessage,
+        invalidCurrentPassword:
+          isAxiosError(error) &&
+          error.response?.status === 400 &&
+          errorMessage === 'Текущий пароль неверен',
+      };
+    }
+  }
+
   function logout() {
     clearAuth();
     router.push('/');
@@ -99,6 +124,7 @@ export const useAuthStore = defineStore('auth', () => {
     authUser,
     clearAuth,
     login,
+    changePassword,
     logout,
     checkToken,
   };

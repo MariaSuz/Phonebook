@@ -22,21 +22,21 @@
       label="Имя пользователя"
       placeholder="Введите логин"
       icon="mdi-account"
+      hide-details="auto"
       :disabled="isLoading"
       :readonly="disabled"
       :error-messages="v.userName.$errors.map((e: any) => e.$message)"
       :error="v.userName.$error"
       @blur="v.userName.$touch"
     />
-    <TextField
+    <UserPasswordField
+      v-if="showPasswordField || canReplacePassword"
       v-model="user.password"
-      label="Пароль пользователя"
-      placeholder="Введите пароль"
-      type="password"
-      icon="mdi-lock"
+      v-model:replace-password="replacePassword"
+      :show-password-field="showPasswordField"
+      :can-replace-password="canReplacePassword"
       :disabled="isLoading"
-      :readonly="disabled"
-      :error-messages="v.password.$errors.map((e: any) => e.$message)"
+      :error-messages="v.password.$errors.map((error) => unref(error.$message))"
       :error="v.password.$error"
       @blur="v.password.$touch"
     />
@@ -78,14 +78,16 @@
 
 <script setup lang="ts">
 import { useUserStore } from '@/store/usersStore';
+import { useAuthStore } from '@/store/authStore';
 import type { User, UserCreateModel } from '@/logic/types/forms/UserFormModel';
 import { FormTypes } from '@/logic/types/FormTypes';
-import { ref, computed } from 'vue';
+import { ref, computed, watch, unref } from 'vue';
 import TextField from '../inputs/TextField.vue';
 import useVuelidate from '@vuelidate/core';
 import { userRules } from '@/logic/validation/userValidation';
 import Select from '../inputs/Select.vue';
 import BaseForm from './BaseForm.vue';
+import UserPasswordField from './UserPasswordField.vue';
 import { ROLE_ADMIN, ROLE_EDITOR, ROLE_LABELS } from '@/logic/constants/roles';
 
 interface UserProps {
@@ -114,6 +116,7 @@ const roleOptions: RoleOption[] = [
 
 const props = defineProps<UserProps>();
 const store = useUserStore();
+const authStore = useAuthStore();
 
 const createUser = (): UserCreateModel => ({
   userName: '',
@@ -131,7 +134,24 @@ const user = ref<UserCreateModel>(
       }
     : createUser(),
 );
-const v = useVuelidate(userRules, user);
+const replacePassword = ref(false);
+const canReplacePassword = computed(() =>
+  props.formType === FormTypes.EDIT && authStore.isAdmin && props.id !== authStore.authUser?.id,
+);
+const showPasswordField = computed(() =>
+  props.formType === FormTypes.ADD || (canReplacePassword.value && replacePassword.value),
+);
+const rules = computed(() => ({
+  userName: userRules.userName,
+  password: showPasswordField.value ? userRules.password : {},
+}));
+const v = useVuelidate(rules, user);
+
+watch(showPasswordField, (visible) => {
+  if (visible) return;
+  user.value.password = '';
+  v.value.password.$reset();
+});
 const disabled = computed(() => props.formType === FormTypes.SHOW);
 const isLoading = computed(() => store.loading);
 
@@ -140,13 +160,13 @@ const showDefaultRoleHint = computed(
 );
 
 const formTitle = computed(() => {
-   switch (props.formType) {
+  switch (props.formType) {
     case FormTypes.EDIT:
-      return `Редактирование пользователя`;
+      return 'Редактирование пользователя';
     case FormTypes.ADD:
-      return `Добавление пользователя`;
+      return 'Добавление пользователя';
     default:
-      return `Просмотр пользователя`;
+      return 'Просмотр пользователя';
   };
 });
 
@@ -154,7 +174,8 @@ const emit = defineEmits(['cancel']);
 
 const save = async () => {
   if (props.formType === FormTypes.EDIT) {
-    await store.updateUser(props.id!, user.value);
+    const { password, ...profile } = user.value;
+    await store.updateUser(props.id!, showPasswordField.value ? { ...profile, password } : profile);
   } else if (props.formType === FormTypes.ADD) {
     await store.createUser(user.value);
     await store.getUsers();

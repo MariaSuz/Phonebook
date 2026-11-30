@@ -3,8 +3,11 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Put,
   Req,
@@ -14,6 +17,7 @@ import { UsersService } from './users.service';
 import { ViewUserDTO } from './dto/user-view.dto';
 import { CreateUserDTO } from './dto/user-create.dto';
 import { UpdateUserDTO } from './dto/users-update.dto';
+import { ChangePasswordDTO } from './dto/change-password.dto';
 import { JwtAuthGuard } from '../../guards/auth.guard';
 import { AdminGuard, SelfOrAdminGuard } from '../../guards/roles.guard';
 import { AuthUser } from '../auth/interfaces/auth-user.interface';
@@ -38,6 +42,16 @@ export class UsersController {
   @UseGuards(JwtAuthGuard, AdminGuard)
   create(@Body() data: CreateUserDTO): Promise<ViewUserDTO> {
     return this.usersService.create(data);
+  }
+
+  @Patch('me/password')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  changePassword(
+    @Body() data: ChangePasswordDTO,
+    @Req() req: { user: AuthUser },
+  ): Promise<void> {
+    return this.usersService.changePassword(req.user.userId, data);
   }
 
   @Put(':id')
