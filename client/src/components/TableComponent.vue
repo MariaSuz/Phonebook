@@ -111,7 +111,7 @@ const emit = defineEmits<{
   (e: 'edit', item: any): void;
   (e: 'delete', item: any): void;
   (e: 'no-data-action'): void;
-  (e: 'reorder', ids: number[]): void;
+  (e: 'reorder', ids: number[], movedId: number): void;
 }>();
 
 // id в каждой строке: по нему после перетаскивания читаем новый порядок
@@ -145,7 +145,7 @@ const initSortable = async () => {
         .map(tr => Number(tr.dataset.id));
       // Строки рисует Vue: возвращаем DOM как было, новый порядок придёт через данные
       from.insertBefore(item, from.children[oldIndex < newIndex ? oldIndex : oldIndex + 1] ?? null);
-      emit('reorder', ids);
+      emit('reorder', ids, Number(item.dataset.id));
     },
   });
 };

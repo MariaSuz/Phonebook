@@ -11,6 +11,15 @@ import { Observable, tap } from 'rxjs';
 import { AuditService } from '../audit.service';
 import { AUDIT_KEY, AuditMetadata } from '../decorators/audit-action.decorator';
 import { fixEncoding } from '../../../common/utils/encoding.util';
+import type { AuditLogData } from '../interfaces/audit-log.interface';
+import type { Request } from 'express';
+import type { AuthUser } from '../../auth/interfaces/auth-user.interface';
+
+type AuditResult = Record<string, unknown> & {
+  id: AuditLogData['entityId'];
+  fileName?: string | null;
+  originalFileName?: string | null;
+};
 
 @Injectable()
 export class AuditInterceptor implements NestInterceptor {
@@ -27,33 +36,41 @@ export class AuditInterceptor implements NestInterceptor {
       context.getHandler(),
     );
 
-    const request = context.switchToHttp().getRequest();
+    const request = context.switchToHttp().getRequest<
+      Request<{ id: string }> & {
+        user?: AuthUser;
+        oldData?: AuditLogData['oldData'];
+      }
+    >();
     const user = request.user;
 
     return next.handle().pipe(
       tap({
-        next: (result) => {
+        next: (result: AuditResult | AuditResult[]) => {
           if (metadata) {
             const isFile = metadata.entityType === 'file';
             const isDelete = metadata.action === 'DELETE';
             const oldData = request.oldData;
+            const newData = Array.isArray(result)
+              ? result.find((item) => item.id === oldData?.id)
+              : result;
             this.auditService
               .log({
                 userId: user?.userId || 0,
                 userName: user?.userName || 'system',
                 action: metadata.action,
                 entityType: metadata.entityType,
-                entityId: result?.id || request.params.id,
+                entityId: newData?.id || request.params.id,
                 oldData: isFile ? undefined : oldData || undefined,
                 newData: isDelete
                   ? undefined
                   : isFile
                     ? {
                         fileName: fixEncoding(
-                          result?.fileName || result?.originalFileName,
+                          newData?.fileName || newData?.originalFileName,
                         ),
                       }
-                    : result || undefined,
+                    : newData || undefined,
               })
               .catch((err) => this.logger.error('Ошибка аудита', err));
           }

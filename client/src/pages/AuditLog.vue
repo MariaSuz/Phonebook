@@ -56,7 +56,7 @@
         </VChip>
       </template>
       <template v-slot:item.entity="{ item }">
-        {{ getEntityLabel(item.entityType) }}&nbsp;
+        {{ getEntityLabel(item) }}&nbsp;
       </template>
       <template v-slot:item.summary="{ item }">
         <span class="audit__summary">{{ getSummary(item) }}</span>

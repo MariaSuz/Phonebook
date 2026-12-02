@@ -192,8 +192,8 @@ const authenticationUser = computed(() => authStore.isAuthenticated);
 const employees = computed(() =>
   employeesStore.filterEmployeesByDepartment(+props.departmentId)
 );
-const onEmployeesReordered = (ids: number[]) => {
-  employeesStore.reorderEmployees(+props.departmentId, ids);
+const onEmployeesReordered = (ids: number[], movedId: number) => {
+  employeesStore.reorderEmployees(+props.departmentId, ids, movedId);
 };
 const isLoading = computed(() => departmentStore.loading || employeesStore.loading);
 const deletingEmployeeId = ref<number | null>(null);

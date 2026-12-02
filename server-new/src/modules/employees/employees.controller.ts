@@ -46,8 +46,10 @@ export class EmployeesController {
   }
   @Put('order')
   @UseGuards(JwtAuthGuard)
-  reorder(@Body() data: ReorderDTO) {
-    return this.employeesService.reorder(data.ids);
+  @AuditLog({ entityType: 'employee', action: 'UPDATE' })
+  async reorder(@Body() data: ReorderDTO, @Req() req: any) {
+    req.oldData = await this.employeesService.getById(data.movedId);
+    return this.employeesService.reorder(data.ids, data.movedId);
   }
   @Put(':id')
   @UseGuards(JwtAuthGuard)

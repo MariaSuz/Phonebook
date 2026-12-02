@@ -113,7 +113,11 @@ export const useEmployeesStore = defineStore('employee', () => {
     }
   }
 
-  async function reorderEmployees(departmentId: number, ids: number[]) {
+  async function reorderEmployees(
+    departmentId: number,
+    ids: number[],
+    movedId: number,
+  ) {
     if (reordering.value) return false;
     reordering.value = true;
     const previous = employees.value;
@@ -122,7 +126,7 @@ export const useEmployeesStore = defineStore('employee', () => {
       return index === -1 ? e : { ...e, sortOrder: index + 1 };
     });
     try {
-      const response = await api.put('/employees/order', { ids });
+      const response = await api.put('/employees/order', { ids, movedId });
       employees.value = [
         ...employees.value.filter((e) => e.departmentId !== departmentId),
         ...response.data,

@@ -48,8 +48,11 @@ export const FIELD_LABELS: Record<string, Record<string, string>> = {
   },
 };
 
-export const getEntityLabel = (entityType: string) =>
-  ENTITY_LABELS[entityType] ?? entityType;
+export const getEntityLabel = (item: AuditFormModel) => {
+  const data = item.action === 'DELETE' ? item.oldData : item.newData;
+  if (item.entityType === 'department' && data?.parentId) return 'Подотдел';
+  return ENTITY_LABELS[item.entityType] ?? item.entityType;
+};
 const getFieldLabel = (entityType: string, key: string) =>
   FIELD_LABELS[entityType]?.[key] ?? key;
 

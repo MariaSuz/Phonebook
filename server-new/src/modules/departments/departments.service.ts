@@ -107,7 +107,10 @@ export class DepartmentsService {
     });
   }
 
-  async reorder(ids: number[]) {
+  async reorder(ids: number[], movedId: number) {
+    if (!ids.includes(movedId)) {
+      throw new BadRequestException('Перенесённый отдел отсутствует в списке');
+    }
     const items = await this.prisma.departments.findMany({
       where: { id: { in: ids } },
       select: { parentId: true },

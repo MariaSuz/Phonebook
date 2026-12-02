@@ -7,4 +7,7 @@ export class ReorderDTO {
   @ArrayUnique()
   @IsInt({ each: true })
   ids: number[];
+
+  @IsInt()
+  movedId: number;
 }

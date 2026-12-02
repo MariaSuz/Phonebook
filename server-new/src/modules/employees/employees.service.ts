@@ -82,7 +82,12 @@ export class EmployeesService {
     });
   }
 
-  async reorder(ids: number[]) {
+  async reorder(ids: number[], movedId: number) {
+    if (!ids.includes(movedId)) {
+      throw new BadRequestException(
+        'Перенесённый сотрудник отсутствует в списке',
+      );
+    }
     const items = await this.prisma.employees.findMany({
       where: { id: { in: ids } },
       select: { departmentId: true },

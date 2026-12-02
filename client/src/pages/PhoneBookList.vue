@@ -117,7 +117,7 @@
               :group="{ name: `children-${group.id}`, pull: false, put: false }"
               :disabled="!isDragMode || departmentStore.reordering"
               ghost-class="phone-book-ghost"
-              @change="onChildrenReordered(group)"
+              @change="onChildrenReordered(group, $event)"
             >
               <template #item="{ element: child }">
                 <div
@@ -230,18 +230,20 @@ watch(visibleDepartments, (list) => {
   departmentGroups.value = buildGroups(list);
 }, { immediate: true });
 
-const saveDepartmentsOrder = async (ids: number[]) => {
-  const saved = await departmentStore.reorderDepartments(ids);
+const saveDepartmentsOrder = async (ids: number[], movedId: number) => {
+  const saved = await departmentStore.reorderDepartments(ids, movedId);
   // draggable уже переставил группы у себя; если не сохранилось- берём порядок из store
   if (!saved) departmentGroups.value = buildGroups(visibleDepartments.value);
 };
 
-const onParentsReordered = () => {
-  saveDepartmentsOrder(departmentGroups.value.map(g => g.parent.id));
+const onParentsReordered = (event: { moved?: { element: DepartmentGroup } }) => {
+  if (!event.moved) return;
+  saveDepartmentsOrder(departmentGroups.value.map(g => g.parent.id), event.moved.element.parent.id);
 };
 
-const onChildrenReordered = (group: DepartmentGroup) => {
-  saveDepartmentsOrder(group.children.map(c => c.id));
+const onChildrenReordered = (group: DepartmentGroup, event: { moved?: { element: Department } }) => {
+  if (!event.moved) return;
+  saveDepartmentsOrder(group.children.map(c => c.id), event.moved.element.id);
 };
 
 const toggleDragMode = () => {

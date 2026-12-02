@@ -40,8 +40,10 @@ export class DepartmentsController {
   }
   @Put('order')
   @UseGuards(JwtAuthGuard)
-  reorder(@Body() data: ReorderDTO) {
-    return this.departmentService.reorder(data.ids);
+  @AuditLog({ entityType: 'department', action: 'UPDATE' })
+  async reorder(@Body() data: ReorderDTO, @Req() req: any) {
+    req.oldData = await this.departmentService.getById(data.movedId);
+    return this.departmentService.reorder(data.ids, data.movedId);
   }
   @Put(':id')
   @UseGuards(JwtAuthGuard)

@@ -99,7 +99,7 @@ export const useDepartmentStore = defineStore('departments', () => {
     departments.value.some((d) => d.parentId === id);
 
   // Сортировка
-  async function reorderDepartments(ids: number[]) {
+  async function reorderDepartments(ids: number[], movedId: number) {
     // Предыдущий запрос ещё не вернулся
     if (reordering.value) return false;
     reordering.value = true;
@@ -110,7 +110,7 @@ export const useDepartmentStore = defineStore('departments', () => {
       return index === -1 ? d : { ...d, sortOrder: index + 1 };
     });
     try {
-      const response = await api.put('/departments/order', { ids });
+      const response = await api.put('/departments/order', { ids, movedId });
       departments.value = response.data;
       return true;
     } catch (error: any) {
