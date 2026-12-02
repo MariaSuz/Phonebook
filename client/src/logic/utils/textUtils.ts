@@ -13,9 +13,10 @@ export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) =>
 // Возвращает HTML-строку для v-html: текст экранирован, совпадения обёрнуты в <span class="cssClass">
 export const highlight = (text: string | number, query: string | undefined, cssClass: string) => {
   const source = String(text);
-  if (!query) return escapeHtml(source);
+  const term = query?.trim();
+  if (!term) return escapeHtml(source);
   return source
-    .split(new RegExp(`(${escapeRegExp(query)})`, 'i'))
+    .split(new RegExp(`(${escapeRegExp(term).replace(/\s+/g, '\\s+')})`, 'i'))
     .map((part, index) => (index % 2 ? `<span class="${cssClass}">${escapeHtml(part)}</span>` : escapeHtml(part)))
     .join('');
 };

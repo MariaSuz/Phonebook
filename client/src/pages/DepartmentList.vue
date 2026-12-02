@@ -63,6 +63,7 @@
           :headers="headers"
           :is-loading="isLoading"
           :search="search"
+          :custom-filter="(value: unknown, query: string) => normalizeSearch(String(value ?? '')).includes(normalizeSearch(query))"
           :items-per-page="-1"
           :hide-default-footer="true"
           :highlightable-fields="highlightableFields"
@@ -152,6 +153,7 @@ import TableComponent from '@/components/TableComponent.vue';
 import EmployeesWarning from '@/components/modals/EmployeesWarningModal.vue';
 import SubDepartmentsWarningModal from '@/components/modals/SubDepartmentsWarningModal.vue';
 import { highlight } from '@/logic/utils/textUtils';
+import { normalizeSearch } from '@/logic/utils/phonebookSearch';
 
 const props = defineProps<{
   departmentId: number;

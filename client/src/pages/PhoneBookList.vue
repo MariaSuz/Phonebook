@@ -80,11 +80,12 @@
       v-else
       class="phone-book-list"
     >
-      <div role="status">
-        <p v-if="hasSearch && !visibleDepartments.length" class="phone-book-not-found">
-          {{ isDepartmentSearch ? 'Отделы не найдены' : 'Сотрудники или отделы не найдены' }}
-        </p>
-      </div>
+      <PhoneBookSearchNotFound
+        v-if="hasSearch && !visibleDepartments.length"
+        :search-value="searchValue"
+        :is-department-search="isDepartmentSearch"
+        @reset="searchValue = ''"
+      />
       <draggable
         v-model="departmentGroups"
         item-key="id"
@@ -154,6 +155,7 @@ import SearchInput from '@/components/inputs/SearchInput.vue';
 import draggable from 'vuedraggable';
 import ButtonComponent from '@/components/buttons/ButtonComponent.vue'
 import ButtonToggle from '@/components/buttons/ButtonToggle.vue';
+import PhoneBookSearchNotFound from '@/components/widgets/PhoneBookSearchNotFound.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useDepartmentStore } from '@/store/departmentsStore';
 import DepartmentList from './DepartmentList.vue';
@@ -404,16 +406,6 @@ onMounted(loadPhoneBook);
     font-size: 1rem;
     color: rgb(var(--v-theme-primary));
     font-weight: 500;
-  }
-  &-not-found {
-    width: 100%;
-    font-size: 1.25rem;
-    font-weight: 600;
-    color: rgb(var(--v-theme-primary));
-    padding: 40px 20px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
   }
   &-error {
     margin-top: 20px;
