@@ -5,6 +5,7 @@
     :is-loading="isLoading"
     layout="flex"
     :validation="v"
+    class="employee-form"
     @cancel="emit('cancel')"
     :submit="save"
   >

@@ -4,6 +4,7 @@
     :form-type="formType"
     :is-loading="isLoading"
     :validation="v"
+    class="announcement-form"
     @cancel="emit('cancel')"
     :submit="save"
   >

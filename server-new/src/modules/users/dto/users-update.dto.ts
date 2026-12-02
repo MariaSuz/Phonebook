@@ -1,9 +1,10 @@
+import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
-  ValidateIf,
 } from 'class-validator';
 
 export class UpdateUserDTO {
@@ -11,7 +12,7 @@ export class UpdateUserDTO {
   @IsString()
   userName?: string;
 
-  @ValidateIf((_, password) => password !== undefined)
+  @IsOptional()
   @IsString()
   @IsNotEmpty()
   password?: string;
@@ -19,4 +20,14 @@ export class UpdateUserDTO {
   @IsOptional()
   @IsInt()
   roleId?: number;
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  removeAvatar?: boolean;
+
+  @IsOptional()
+  file?: Express.Multer.File;
 }

@@ -14,6 +14,7 @@ import { ChangePasswordDTO } from './dto/change-password.dto';
 import { HashService } from '../../common/utils/hash.service';
 import { Prisma } from '@prisma/client';
 import { AuthUser } from '../auth/interfaces/auth-user.interface';
+import sharp from 'sharp';
 
 const ROLE_ADMIN = 1;
 @Injectable()
@@ -24,6 +25,48 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly hashService: HashService,
   ) {}
+
+  private async prepareAvatar(
+    file: Express.Multer.File,
+  ): Promise<Uint8Array<ArrayBuffer>> {
+    if (!file.buffer?.length) {
+      throw new BadRequestException('Выберите фото');
+    }
+    if (file.buffer.length > 5 * 1024 * 1024) {
+      throw new BadRequestException('Размер фото не должен превышать 5 МБ');
+    }
+    try {
+      const image = sharp(file.buffer, {
+        limitInputPixels: 16_000_000,
+      });
+
+      const metadata = await image.metadata();
+      if (!['jpeg', 'png'].includes(metadata.format ?? '')) {
+        throw new BadRequestException('Разрешены только JPG, PNG');
+      }
+      if ((metadata.pages ?? 1) > 1) {
+        throw new BadRequestException(
+          'Анимированные изображения не поддерживаются',
+        );
+      }
+      const avatar = await image
+        .rotate()
+        .resize(256, 256, {
+          fit: 'cover',
+          position: 'centre',
+        })
+        .webp({ quality: 80 })
+        .toBuffer();
+      return new Uint8Array(avatar);
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+      throw new BadRequestException(
+        'Не удалось обработать изображение. Выберите другое фото',
+      );
+    }
+  }
 
   async getAll(): Promise<ViewUserDTO[]> {
     const data = await this.prisma.users.findMany({});
@@ -96,6 +139,11 @@ export class UsersService {
     if (data.roleId !== undefined) {
       updateData.roles = { connect: { id: data.roleId } };
     }
+    if (data.file) {
+      updateData.avatar = await this.prepareAvatar(data.file);
+    } else if (data.removeAvatar) {
+      updateData.avatar = null;
+    }
     const updatedUser = await this.prisma.users.update({
       where: { id },
       data: updateData,
@@ -112,12 +160,14 @@ export class UsersService {
       throw new ConflictException(
         `Пользователь с именем "${data.userName}" уже существует`,
       );
+    const avatar = data.file ? await this.prepareAvatar(data.file) : null;
     const hashed = await this.hashService.hash(data.password);
     const user = await this.prisma.users.create({
       data: {
         userName: data.userName,
         password: hashed,
         roleId: data.roleId ?? 2,
+        avatar,
       },
     });
 

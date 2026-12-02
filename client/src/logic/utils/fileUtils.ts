@@ -30,3 +30,22 @@ export const getExtension = (file: {
   }
   return '—';
 };
+
+//Для валидации
+export const validFileType = (
+  value: File | null | undefined,
+  types: string[],
+) => {
+  if (!value) return true;
+
+  return types.includes(value.type);
+};
+
+export const validFileSize = (
+  value: File | null | undefined,
+  maxSize: number,
+) => {
+  if (!value) return true;
+
+  return value.size <= maxSize;
+};

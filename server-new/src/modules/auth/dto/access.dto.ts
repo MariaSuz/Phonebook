@@ -1,5 +1,6 @@
-import { ViewUserDTO } from '../../users/dto/user-view.dto';
-
-export class AccessDTO extends ViewUserDTO {
+export class AccessDTO {
+  id: number;
+  userName: string;
+  roleId: number | null;
   token: string;
 }

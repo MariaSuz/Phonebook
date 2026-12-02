@@ -48,17 +48,16 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(credentials: { userName: string; password: string }) {
     try {
       loading.value = true;
-
       const response = await api.post<AuthResponse>('/auth/login', credentials);
-      const { id, userName, roleId, token: authToken } = response.data;
-
-      const userData: User = { id, userName, roleId };
+      const { id, token: authToken } = response.data;
+      setToken(authToken);
+      const { data: userData } = await api.get<User>(`/users/${id}`);
+      if (getToken() !== authToken) {
+        return { success: false, error: 'Вход отменён' };
+      }
       currentUser.value = userData;
       token.value = authToken;
-
-      setToken(authToken);
       setStoredUser(userData);
-
       return { success: true, data: response.data };
     } catch (error: any) {
       const errorMessage = getErrorMessage(error);
@@ -104,7 +103,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   // другая вкладка вышла или вошла
   window.addEventListener('storage', (e) => {
-    if (e.key === 'token' || e.key === null) {
+    if (e.key === 'token' || e.key === 'currentUser' || e.key === null) {
       token.value = getToken();
       currentUser.value = getStoredUser();
     }
@@ -118,6 +117,11 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }, 60_000);
 
+  function setCurrentUser(user: User) {
+    currentUser.value = user;
+    setStoredUser(user);
+  }
+
   return {
     isAuthenticated,
     isAdmin,
@@ -127,5 +131,6 @@ export const useAuthStore = defineStore('auth', () => {
     changePassword,
     logout,
     checkToken,
+    setCurrentUser,
   };
 });

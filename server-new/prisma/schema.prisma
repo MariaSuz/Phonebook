@@ -71,12 +71,13 @@ model roles {
 }
 
 model users {
-  id        Int         @id @default(autoincrement())
-  userName String      @unique @db.VarChar(50) @map("user_name")
-  password  String      @db.VarChar(255)
-  roleId   Int?        @default(2) @map("role_id")
-  auditLog auditLog[]
-  roles     roles?      @relation(fields: [roleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id          Int         @id @default(autoincrement())
+  userName    String      @unique @db.VarChar(50) @map("user_name")
+  password    String      @db.VarChar(255)
+  roleId      Int?        @default(2) @map("role_id")
+  avatar      Bytes?
+  auditLog    auditLog[]
+  roles       roles?      @relation(fields: [roleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
 model tech_sites {

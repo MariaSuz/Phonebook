@@ -5,6 +5,7 @@
     :is-loading="isLoading"
     :progress="isLoading"
     :validation="v"
+    class="tech-site-form"
     @cancel="emit('cancel')"
     :submit="save"
   >

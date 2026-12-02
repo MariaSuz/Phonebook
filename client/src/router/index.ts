@@ -4,6 +4,7 @@ import TechSites from '@/pages/TechSites.vue';
 import PhoneBookList from '@/pages/PhoneBookList.vue';
 import Login from '@/pages/Login.vue';
 import Settings from '@/pages/Settings.vue';
+import Profile from '@/pages/Profile.vue';
 import AuditLog from '@/pages/AuditLog.vue';
 import Announcements from '@/pages/Announcements.vue';
 import NotFound from '@/pages/NotFound.vue';
@@ -37,6 +38,12 @@ const router = createRouter({
       name: 'login',
       component: Login,
       meta: { requiresAuth: false },
+    },
+    {
+      path: '/profile',
+      name: 'profile',
+      component: Profile,
+      meta: { requiresAuth: true },
     },
     {
       path: '/settings',

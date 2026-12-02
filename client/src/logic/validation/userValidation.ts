@@ -1,4 +1,9 @@
 import { helpers, required, minLength } from '@vuelidate/validators';
+import {
+  AVATAR_FILE_TYPES,
+  MAX_AVATAR_FILE_SIZE,
+} from '@/logic/constants/fileConstants';
+import { validFileSize, validFileType } from '../utils/fileUtils';
 
 export const userRules = {
   userName: {
@@ -26,6 +31,16 @@ export const userRules = {
     noSpaces: helpers.withMessage(
       'Пароль не может содержать пробелы',
       (value: string) => !value || !/\s/.test(value),
+    ),
+  },
+  avatar: {
+    fileType: helpers.withMessage(
+      'Разрешены только JPG и PNG',
+      (value?: File | null) => validFileType(value, AVATAR_FILE_TYPES),
+    ),
+    fileSize: helpers.withMessage(
+      'Максимальный размер фото 5 МБ',
+      (value?: File | null) => validFileSize(value, MAX_AVATAR_FILE_SIZE),
     ),
   },
 };

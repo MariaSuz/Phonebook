@@ -8,6 +8,7 @@ import type {
   UserCreateModel,
   UserUpdateModel,
 } from '@/logic/types/forms/UserFormModel';
+import { useAuthStore } from './authStore';
 
 
 export const useUserStore = defineStore('user', () => {
@@ -30,7 +31,7 @@ export const useUserStore = defineStore('user', () => {
     }
   }
 
-  async function updateUser(id: number, data: UserUpdateModel) {
+  async function updateUser(id: number, data: UserUpdateModel | FormData) {
     loading.value = true;
     try {
       const response = await api.put(`/users/${id}`, data);
@@ -39,9 +40,25 @@ export const useUserStore = defineStore('user', () => {
       if (index !== -1) {
         users.value[index] = updatedUser;
       }
+      const authStore = useAuthStore();
+      if (authStore.authUser?.id === updatedUser.id) {
+        authStore.setCurrentUser(updatedUser);
+      }
       return updatedUser;
     } catch (error: any) {
       showError(error);
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  async function getUser(id: number) {
+    loading.value = true;
+    try {
+      const response = await api.get<User>(`/users/${id}`);
+      return response.data;
+    } catch (error: any) {
+      alertStore.error(getErrorMessage(error));
     } finally {
       loading.value = false;
     }
@@ -76,6 +93,7 @@ export const useUserStore = defineStore('user', () => {
     list,
     loading,
     updateUser,
+    getUser,
     getUsers,
     deleteUser,
     createUser,

@@ -45,10 +45,19 @@
     >
       <template v-slot:item.userName="{ item }">
         <div class="settings__user">
-          <div
+          <VAvatar
             class="settings__avatar"
             :class="{ 'settings__avatar--admin': item.roleId === ROLE_ADMIN }"
-          >{{ getInitials(item.userName) }}</div>
+            size="36"
+          >
+            <VImg
+              v-if="item.avatar"
+              :src="item.avatar"
+              alt="Аватар пользователя"
+              cover
+            />
+            <span v-else>{{ getInitials(item.userName) }}</span>
+          </VAvatar>
           <div class="settings__user-info">
             <div class="settings__user-name">{{ item.userName }}</div>
             <div

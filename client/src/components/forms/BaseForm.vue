@@ -22,6 +22,7 @@
           <slot></slot>
         </div>
         <div class="base-form__actions">
+          <slot name="actions-hint"></slot>
           <ButtonComponent
             @click="cancelAction"
             title="Отмена"

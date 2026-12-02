@@ -1,5 +1,6 @@
 import { ViewUserDTO } from '../modules/users/dto/user-view.dto';
 import { users } from '@prisma/client';
+import { toImageDataUrl } from '../common/utils/image.utils';
 
 export class UserViewMapper {
   mapOne(data: users): ViewUserDTO {
@@ -7,6 +8,7 @@ export class UserViewMapper {
       id: data.id,
       userName: data.userName,
       roleId: data.roleId,
+      avatar: toImageDataUrl(data.avatar, 'image/webp'),
     };
   }
 

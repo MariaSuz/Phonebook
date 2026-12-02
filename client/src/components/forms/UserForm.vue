@@ -4,6 +4,7 @@
     :form-type="formType"
     :is-loading="isLoading"
     :validation="v"
+    class="user-form"
     @cancel="emit('cancel')"
     :submit="save"
   >
@@ -17,6 +18,15 @@
         Роль по умолчанию — редактор
       </div>
     </template>
+    <AvatarInput
+      :model-value="user.avatar"
+      :preview="avatarPreview"
+      label="Аватар"
+      :disabled="isLoading"
+      :readonly="disabled"
+      :error-messages="v.avatar.$errors.map((e: any) => e.$message)"
+      @update:model-value="applyAvatar"
+    />
     <TextField
       v-model="user.userName"
       label="Имя пользователя"
@@ -36,7 +46,7 @@
       :show-password-field="showPasswordField"
       :can-replace-password="canReplacePassword"
       :disabled="isLoading"
-      :error-messages="v.password.$errors.map((error) => unref(error.$message))"
+      :error-messages="v.password.$errors.map((e: any) => e.$message)"
       :error="v.password.$error"
       @blur="v.password.$touch"
     />
@@ -79,16 +89,18 @@
 <script setup lang="ts">
 import { useUserStore } from '@/store/usersStore';
 import { useAuthStore } from '@/store/authStore';
-import type { User, UserCreateModel } from '@/logic/types/forms/UserFormModel';
+import type { User } from '@/logic/types/forms/UserFormModel';
 import { FormTypes } from '@/logic/types/FormTypes';
-import { ref, computed, watch, unref } from 'vue';
-import TextField from '../inputs/TextField.vue';
+import { ref, computed, watch } from 'vue';
 import useVuelidate from '@vuelidate/core';
 import { userRules } from '@/logic/validation/userValidation';
+import TextField from '../inputs/TextField.vue';
 import Select from '../inputs/Select.vue';
 import BaseForm from './BaseForm.vue';
 import UserPasswordField from './UserPasswordField.vue';
+import AvatarInput from '../inputs/AvatarInput.vue';
 import { ROLE_ADMIN, ROLE_EDITOR, ROLE_LABELS } from '@/logic/constants/roles';
+import { useAvatar } from '@/logic/composables/useAvatar';
 
 interface UserProps {
   data?: User;
@@ -115,48 +127,57 @@ const roleOptions: RoleOption[] = [
 ];
 
 const props = defineProps<UserProps>();
+const emit = defineEmits(['cancel']);
 const store = useUserStore();
 const authStore = useAuthStore();
 
-const createUser = (): UserCreateModel => ({
-  userName: '',
+const user = ref({
+  userName: props.data?.userName ?? '',
+  roleId: props.data?.roleId ?? ROLE_EDITOR,
   password: '',
-  roleId: ROLE_EDITOR,
-  avatar: '',
+  avatar: null as File | null,
 });
-const user = ref<UserCreateModel>(
-  props.data
-    ? {
-        userName: props.data.userName,
-        roleId: props.data.roleId,
-        avatar: props.data.avatar,
-        password: '',
-      }
-    : createUser(),
-);
+
+const savedUserId = ref<number | undefined>(props.id);
 const replacePassword = ref(false);
+
 const canReplacePassword = computed(() =>
-  props.formType === FormTypes.EDIT && authStore.isAdmin && props.id !== authStore.authUser?.id,
+  props.formType === FormTypes.EDIT &&
+  authStore.isAdmin &&
+  props.id !== authStore.authUser?.id,
 );
+
 const showPasswordField = computed(() =>
-  props.formType === FormTypes.ADD || (canReplacePassword.value && replacePassword.value),
+  props.formType === FormTypes.ADD ||
+  (canReplacePassword.value && replacePassword.value),
 );
+
 const rules = computed(() => ({
   userName: userRules.userName,
   password: showPasswordField.value ? userRules.password : {},
+  avatar: userRules.avatar,
 }));
+
 const v = useVuelidate(rules, user);
+
+const { avatarPreview, avatarRemoved, applyAvatar } = useAvatar(
+  user,
+  () => v.value.avatar,
+  () => props.data?.avatar,
+);
 
 watch(showPasswordField, (visible) => {
   if (visible) return;
   user.value.password = '';
   v.value.password.$reset();
 });
+
 const disabled = computed(() => props.formType === FormTypes.SHOW);
 const isLoading = computed(() => store.loading);
 
-const showDefaultRoleHint = computed(
-  () => props.formType === FormTypes.ADD && user.value.roleId === ROLE_EDITOR,
+const showDefaultRoleHint = computed(() =>
+  props.formType === FormTypes.ADD &&
+  user.value.roleId === ROLE_EDITOR,
 );
 
 const formTitle = computed(() => {
@@ -167,22 +188,45 @@ const formTitle = computed(() => {
       return 'Добавление пользователя';
     default:
       return 'Просмотр пользователя';
-  };
+  }
 });
 
-const emit = defineEmits(['cancel']);
-
 const save = async () => {
-  if (props.formType === FormTypes.EDIT) {
-    const { password, ...profile } = user.value;
-    await store.updateUser(props.id!, showPasswordField.value ? { ...profile, password } : profile);
-  } else if (props.formType === FormTypes.ADD) {
-    await store.createUser(user.value);
-    await store.getUsers();
+  if (disabled.value || store.loading) return;
+  let id = savedUserId.value;
+  const data = {
+    userName: user.value.userName,
+    roleId: user.value.roleId,
+  };
+
+  if (id === undefined) {
+    const created: User = await store.createUser({
+      ...data,
+      password: user.value.password,
+    });
+    id = created.id;
+    savedUserId.value = id;
+  } else {
+    await store.updateUser(
+      id,
+      showPasswordField.value
+        ? { ...data, password: user.value.password }
+        : data,
+    );
+  }
+
+  if (user.value.avatar || avatarRemoved.value) {
+    const formData = new FormData();
+    if (user.value.avatar) {
+      formData.append('avatar', user.value.avatar);
+    } else {
+      formData.append('removeAvatar', 'true');
+    }
+    const updated: User | undefined = await store.updateUser(id, formData);
+    if (!updated) throw new Error('Не удалось сохранить аватар');
   }
 };
 </script>
-
 <style scoped lang="scss">
 @import '@/styles/colors';
 
@@ -199,7 +243,7 @@ const save = async () => {
     font-size: 1.5rem;
     font-weight: 700;
     color: $color-primary-text;
-    margin: 4px 0 0;
+    margin: 0;
   }
 
   &__subtitle {
@@ -232,13 +276,12 @@ const save = async () => {
   width: 16px;
   height: 16px;
   margin-top: 2px;
+  flex-shrink: 0;
   border-radius: 50%;
   border: 1.5px solid $color-line;
-  flex-shrink: 0;
 
   &--active {
     border-color: rgb(var(--v-theme-primary));
-    border-width: 5px;
   }
 }
 

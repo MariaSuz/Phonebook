@@ -4,6 +4,7 @@
     :form-type="formType"
     :is-loading="isLoading"
     :validation="v"
+    class="file-form"
     @cancel="emit('cancel')"
     :submit="save"
   >
@@ -11,75 +12,21 @@
       <div class="file-form__eyebrow">{{ eyebrowText }}</div>
       <h2 class="file-form__title font-heading">{{ titleText }}</h2>
     </template>
-    <input
-      ref="fileInputRef"
-      type="file"
-      class="file-form__native-input"
-      accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"
-      @change="onFileInputChange"
-    />
-    <div v-if="!file.fileContent">
-      <div
-        class="file-form__dropzone"
-        :class="{
-          'file-form__dropzone--over': isDragOver,
-          'file-form__dropzone--error': v.fileContent.$error,
-        }"
-        @click="openFilePicker"
-        @dragover.prevent="isDragOver = true"
-        @dragleave.prevent="isDragOver = false"
-        @drop.prevent="onDrop"
-      >
-        <VIcon icon="mdi-tray-arrow-up" size="28" />
-        <p class="file-form__dropzone-title">Перетащите файл или выберите на диске</p>
-        <p class="file-form__dropzone-hint">PDF, DOC, DOCX, XLS, XLSX, TXT или изображение · до 20 МБ</p>
-      </div>
-      <p
-        v-if="v.fileContent.$error"
-        class="file-form__field-error"
-      >
-        <VIcon icon="mdi-alert-circle-outline" size="14" />
-        {{ v.fileContent.$errors[0].$message }}
-      </p>
-    </div>
-    <div
-      v-else
-      class="file-form__file"
+    <FileInput
+      :model-value="file.fileContent"
+      :accept="DOCUMENT_FILE_TYPES.join(',')"
+      hint="PDF, DOC, DOCX, XLS, XLSX, TXT, ODS, JPG, PNG · до 20 МБ"
+      :disabled="isLoading"
+      :readonly="disabled"
+      :error-messages="v.fileContent.$errors.map((e: any) => e.$message)"
+      @update:model-value="applyFile"
     >
-      <VIcon icon="mdi-file-document-outline" size="24" color="primary" />
-      <div class="file-form__file-info">
-        <div class="file-form__file-name">{{ file.fileContent.name }}</div>
-        <div
-          v-if="!isLoading"
-          class="file-form__file-meta"
-        >
-          {{ fileExtension }} · {{ formattedSize }}
-        </div>
-      </div>
-      <div
-        v-if="!isLoading"
-        class="file-form__file-actions"
-      >
-        <ButtonComponent
-          title="Заменить"
-          buttonType="cancel"
-          @click="openFilePicker"
-        />
-        <VBtn
-          class="file-form__file-remove"
-          icon="mdi-close"
-          variant="text"
-          size="small"
-          @click="removeFile"
-        />
-      </div>
-      <div
-        v-else
-        class="file-form__file-progress-text"
-      >
-        {{ formatSize(uploadedBytes) }} / {{ formattedSize }}
-      </div>
-    </div>
+      <template v-if="isLoading" #actions>
+        <span class="file-form__file-progress-text">
+          {{ formatSize(uploadedBytes) }} / {{ formattedSize }}
+        </span>
+      </template>
+    </FileInput>
     <div class="file-form__field">
       <TextField
         v-model="file.fileName"
@@ -126,9 +73,10 @@ import { useVuelidate } from '@vuelidate/core';
 import { fileRules } from '@/logic/validation/fileValidation';
 import { useFileStore } from '@/store/filesStore';
 import BaseForm from './BaseForm.vue';
-import ButtonComponent from '@/components/buttons/ButtonComponent.vue';
+import FileInput from '@/components/inputs/FileInput.vue';
 import { FILE_GROUPS } from '@/logic/constants/fileGroups';
-import { formatSize, getExtension } from '@/logic/utils/fileUtils';
+import { DOCUMENT_FILE_TYPES } from '@/logic/constants/fileConstants';
+import { formatSize } from '@/logic/utils/fileUtils';
 
 const store = useFileStore();
 interface fileProps {
@@ -149,8 +97,6 @@ const emit = defineEmits(['cancel']);
 const isLoading = computed(() => store.loading);
 const disabled = computed(() => props.formType === FormTypes.SHOW);
 
-const fileInputRef = ref<HTMLInputElement | null>(null);
-const isDragOver = ref(false);
 const uploadedBytes = ref(0);
 
 const formTitle = computed(() => {
@@ -170,40 +116,15 @@ const titleText = computed(() =>
   props.formType === FormTypes.ADD ? 'Добавление документа' : (file.value.fileName || 'Просмотр документа'),
 );
 
-const fileExtension = computed(() =>
-  getExtension({
-    fileName: file.value.fileContent?.name ?? '',
-    contentType: file.value.fileContent?.type,
-  }),
-);
-
 const formattedSize = computed(() => formatSize(file.value.fileContent?.size ?? 0));
 
 const applyFile = (selected: File | null) => {
   file.value.fileContent = selected;
-  v.value.fileContent.$touch();
-};
-
-const openFilePicker = () => {
-  if (isLoading.value || disabled.value) return;
-  fileInputRef.value?.click();
-};
-
-const onFileInputChange = (event: Event) => {
-  const target = event.target as HTMLInputElement;
-  applyFile(target.files?.[0] ?? null);
-  target.value = '';
-};
-
-const onDrop = (event: DragEvent) => {
-  isDragOver.value = false;
-  const dropped = event.dataTransfer?.files?.[0] ?? null;
-  if (dropped) applyFile(dropped);
-};
-
-const removeFile = () => {
-  file.value.fileContent = null;
-  v.value.fileContent.$reset();
+  if (selected) {
+    v.value.fileContent.$touch();
+  } else {
+    v.value.fileContent.$reset();
+  }
 };
 
 const save = async () => {
@@ -239,113 +160,6 @@ const save = async () => {
     font-weight: 700;
     color: $color-primary-text;
     margin: 4px 0 0;
-  }
-
-  &__native-input {
-    display: none;
-  }
-
-  &__dropzone {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 6px;
-    padding: 32px 20px;
-    border: 1px dashed $color-line;
-    border-radius: 4px;
-    color: $color-secondary-text;
-    cursor: pointer;
-    transition: all 0.2s ease;
-
-    &:hover {
-      border-color: rgb(var(--v-theme-primary));
-      background: $color-bg-muted;
-    }
-
-    &--over {
-      border-color: rgb(var(--v-theme-primary));
-      background: $color-bg-muted;
-      color: rgb(var(--v-theme-primary));
-    }
-
-    &--error {
-      border-color: rgb(var(--v-theme-error));
-    }
-  }
-
-  &__dropzone-title {
-    margin: 4px 0 0;
-    font-weight: 600;
-    color: $color-primary-text;
-  }
-
-  &__dropzone-hint {
-    margin: 0;
-    font-size: 0.8rem;
-    color: $color-secondary-text;
-  }
-
-  &__field-error {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 8px 0 0;
-    font-size: 0.8rem;
-    color: rgb(var(--v-theme-error));
-  }
-
-  &__file {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
-    border: 1px solid $color-line;
-    border-radius: 4px;
-    background: $color-bg-muted;
-  }
-
-  &__file-info {
-    flex: 1;
-    min-width: 0;
-  }
-
-  &__file-name {
-    font-weight: 600;
-    color: $color-primary-text;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  &__file-meta {
-    font-size: 0.8rem;
-    color: $color-secondary-text;
-  }
-
-  &__file-actions {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex-shrink: 0;
-  }
-
-  &__file-remove {
-    color: $color-secondary-text !important;
-  }
-
-  &__file-progress {
-    margin-top: 6px;
-    height: 4px;
-    border-radius: 4px;
-    background: $color-line;
-    overflow: hidden;
-  }
-
-  &__file-progress-fill {
-    height: 100%;
-    background: rgb(var(--v-theme-primary));
-    transition: width 0.2s ease;
   }
 
   &__file-progress-text {

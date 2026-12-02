@@ -7,7 +7,14 @@
           class="login-menu--avatar"
           size="36"
         >
+          <VImg
+            v-if="authStore.authUser?.avatar"
+            :src="authStore.authUser.avatar"
+            alt="Мой аватар"
+            cover
+          />
           <VIcon
+            v-else
             icon="mdi-account"
             color="white"
             size="20"
@@ -23,7 +30,14 @@
             class="login-menu__profile-avatar"
             size="36"
           >
+            <VImg
+              v-if="authStore.authUser?.avatar"
+              :src="authStore.authUser.avatar"
+              alt="Мой аватар"
+              cover
+            />
             <VIcon
+              v-else
               icon="mdi-account"
               color="white"
               size="20"
@@ -37,6 +51,14 @@
         <VDivider
           v-if="authStore.isAuthenticated"
           class="login-menu__divider"
+        />
+        <VListItem
+          v-if="authStore.isAuthenticated"
+          class="login-menu__item"
+          prepend-icon="mdi-account-outline"
+          title="Мой профиль"
+          value="profile"
+          @click="goProfile"
         />
         <VListItem
           v-if="authStore.isAdmin"
@@ -114,6 +136,9 @@ const roleName = computed(() => getRoleName(authStore.authUser?.roleId));
 
 const logout = () => authStore.logout();
 
+const goProfile = () => {
+  router.push('/profile');
+};
 const goSettings = () => {
   router.push('/settings');
 };
