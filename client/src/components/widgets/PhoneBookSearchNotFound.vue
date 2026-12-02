@@ -3,11 +3,7 @@
     class="phone-book-not-found"
     role="status"
   >
-    <img
-      src="../../assets/search-empty.png"
-      alt=""
-      class="phone-book-not-found-image"
-    />
+    <SearchEmptyIllustration class="phone-book-not-found-image" />
     <div class="phone-book-not-found-content">
       <h2 class="phone-book-not-found-title font-heading">Ничего не найдено</h2>
       <p class="phone-book-not-found-text">
@@ -31,6 +27,7 @@
 
 <script setup lang="ts">
 import ButtonComponent from '@/components/buttons/ButtonComponent.vue';
+import SearchEmptyIllustration from '@/assets/svg/SearchEmptyIllustration.vue';
 
 defineProps<{
   searchValue: string;
