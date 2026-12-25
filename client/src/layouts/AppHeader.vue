@@ -52,38 +52,26 @@
     <template v-slot:append>
       <div class="header__contacts">
         <VBtn
+          v-for="contact in company.contacts"
+          :key="contact.key"
           class="header__contacts-btn"
           variant="text"
-          :href="company.mailUrl"
+          :href="contact.url"
           target="_blank"
           rel="noopener noreferrer"
-          title="Электронная почта"
+          :title="contact.title"
+          @click="contact.key === 'secondMail' && toggleMailRUModal()"
         >
-          <VIcon icon="mdi-email-outline" size="18" />
-          <span class="header__contacts-title">Почта</span>
-          <VIcon icon="mdi-arrow-top-right" size="14" class="header__contacts-arrow" />
-        </VBtn>
-        <VBtn
-          class="header__contacts-btn"
-          variant="text"
-          title="Обмен с ЭДО"
-          @click="toggleMailRUModal"
-        >
-          <VIcon icon="mdi-email-outline" size="18" />
-          <span class="header__contacts-title">ЭДО</span>
-          <VIcon icon="mdi-arrow-top-right" size="14" class="header__contacts-arrow" />
-        </VBtn>
-        <VBtn
-          class="header__contacts-btn"
-          variant="text"
-          :href="company.siteUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Официальный сайт"
-        >
-          <VIcon icon="mdi-web" size="18" />
-          <span class="header__contacts-title">Сайт</span>
-          <VIcon icon="mdi-arrow-top-right" size="14" class="header__contacts-arrow" />
+          <VIcon
+            :icon="contact.icon"
+            size="18"
+          />
+          <span class="header__contacts-title">{{ contact.label }}</span>
+          <VIcon
+            icon="mdi-arrow-top-right"
+            size="14"
+            class="header__contacts-arrow"
+          />
         </VBtn>
       </div>
       <div class="header__divider" />

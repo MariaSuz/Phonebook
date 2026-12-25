@@ -50,11 +50,12 @@
         <span class="announcements__period">{{ item.period }}</span>
       </template>
       <template v-slot:item.status="{ item }">
-        <VChip
-          size="small"
+        <Chip
           :variant="item.status === 'active' ? 'flat' : 'outlined'"
           :color="item.status === 'active' ? 'primary' : undefined"
-        >{{ STATUS_LABELS[item.status as AnnouncementStatus] }}</VChip>
+        >
+          {{ STATUS_LABELS[item.status as AnnouncementStatus] }}
+        </Chip>
       </template>
     </TableComponent>
     <Modal
@@ -81,6 +82,7 @@
 import { computed, onMounted, ref } from 'vue';
 import Breadcrumbs from '@/components/buttons/Breadcrumbs.vue';
 import ButtonComponent from '@/components/buttons/ButtonComponent.vue';
+import Chip from '@/components/Chip.vue';
 import TableComponent from '@/components/TableComponent.vue';
 import ComfirmDelete from '@/components/modals/ComfirmDelete.vue';
 import Modal from '@/components/modals/Modal.vue';import AnnouncementForm from '@/components/forms/AnnouncementForm.vue';

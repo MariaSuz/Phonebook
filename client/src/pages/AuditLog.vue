@@ -46,14 +46,13 @@
         </div>
       </template>
       <template v-slot:item.action="{ item }">
-        <VChip
-          size="small"
+        <Chip
           variant="outlined"
-          class="action-chip"
+          class="action-chip chip--bold"
           :class="`action-chip--${item.action.toLowerCase()}`"
         >
           {{ getActionTitle(item.action) }}
-        </VChip>
+        </Chip>
       </template>
       <template v-slot:item.entity="{ item }">
         {{ getEntityLabel(item) }}&nbsp;
@@ -76,6 +75,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { ru } from 'date-fns/locale';
 import Breadcrumbs from '@/components/buttons/Breadcrumbs.vue';
+import Chip from '@/components/Chip.vue';
 import TableComponentServer from '@/components/TableComponentServer.vue';
 import { useAuditLogStore } from '@/store/auditStore';
 import { useDepartmentStore } from '@/store/departmentsStore';
@@ -223,8 +223,6 @@ onMounted(async () => {
 }
 
 .action-chip {
-  font-weight: 700 !important;
-  letter-spacing: 0.02em;
   border-color: $color-line !important;
   color: $color-primary-text !important;
 

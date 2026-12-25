@@ -68,14 +68,13 @@
         </div>
       </template>
       <template v-slot:item.roleId="{ item }">
-        <VChip
-          size="small"
-          class="role-chip"
+        <Chip
+          class="role-chip chip--bold"
           :class="item.roleId === ROLE_ADMIN ? 'role-chip--admin' : 'role-chip--editor'"
           :variant="item.roleId === ROLE_ADMIN ? 'flat' : 'outlined'"
         >
           {{ roleLabel(item.roleId) }}
-        </VChip>
+        </Chip>
       </template>
     </TableComponent>
     <FormModal
@@ -106,6 +105,7 @@ import Breadcrumbs from '@/components/buttons/Breadcrumbs.vue';
 import UserForm from '@/components/forms/UserForm.vue';
 import FormModal from '@/components/modals/FormModal.vue';import ComfirmDelete from '@/components/modals/ComfirmDelete.vue';
 import ButtonComponent from '@/components/buttons/ButtonComponent.vue';
+import Chip from '@/components/Chip.vue';
 import TableComponent from '@/components/TableComponent.vue';
 import SearchInput from '@/components/inputs/SearchInput.vue';
 import type { User } from '@/logic/types/forms/UserFormModel';
@@ -301,9 +301,6 @@ onMounted(async () => {
 }
 
 .role-chip {
-  font-weight: 700 !important;
-  letter-spacing: 0.02em;
-
   &--admin {
     background: rgb(var(--v-theme-primary)) !important;
     color: white !important;
